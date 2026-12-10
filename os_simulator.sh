@@ -758,12 +758,66 @@ process_sync() {
     fi
 }
 
+# ---------------------------------------------------------------------
+# Module 7: System Information
+# Collects information with standard commands and shows one report.
+# The report is built inside { ... } and sent through a pipe to
+# show_text (defined in Module 3), which opens a zenity --text-info window.
+# ---------------------------------------------------------------------
 system_info() {
-    zenity --info --title="System Information" --text="Coming soon"
+    {
+        echo "SYSTEM INFORMATION"
+        echo "=================================================="
+        echo "User Name      : $(whoami)"
+        echo "Host Name      : $(hostname)"
+        echo "Date and Time  : $(date)"
+        echo "Architecture   : $(uname -m)"
+        echo "Uptime         : $(uptime -p)"
+        echo
+        echo "Kernel and System (uname -a):"
+        echo "--------------------------------------------------"
+        uname -a
+        echo
+        echo "Uptime and Load (uptime):"
+        echo "--------------------------------------------------"
+        uptime
+    } | show_text "System Information"
 }
 
+# ---------------------------------------------------------------------
+# Module 8: Memory and Disk Information
+# RAM values are taken from the "Mem:" line of free -h:
+#   Mem:  total  used  free  shared  buff/cache  available
+#         $2     $3    $4    $5      $6          $7
+# ---------------------------------------------------------------------
 memory_disk_info() {
-    zenity --info --title="Memory and Disk Information" --text="Coming soon"
+    local total used avail
+
+    # awk finds the line starting with "Mem:" and prints one column.
+    total=$(free -h | awk '/^Mem:/ {print $2}')
+    used=$(free -h | awk '/^Mem:/ {print $3}')
+    avail=$(free -h | awk '/^Mem:/ {print $7}')
+
+    {
+        echo "MEMORY AND DISK INFORMATION"
+        echo "=================================================="
+        echo "Total RAM      : $total"
+        echo "Used RAM       : $used"
+        echo "Available RAM  : $avail"
+        echo
+        echo "Memory Usage (free -h):"
+        echo "--------------------------------------------------"
+        free -h
+        echo
+        echo "Disk Usage (df -h):"
+        echo "--------------------------------------------------"
+        df -h
+        echo
+        echo "Project Folder Size (du -sh .):"
+        echo "--------------------------------------------------"
+        # "." = current folder; the script did "cd" into the project folder.
+        du -sh .
+    } | show_text "Memory and Disk Information"
 }
 
 command_execution() {
