@@ -44,7 +44,7 @@ APP_ICON="computer"          # icon name from the system icon theme
 # >>> Put your own name and student ID here. <<<
 APP_VERSION="1.0"
 STUDENT_NAME="Huzaifa Akhtar"
-STUDENT_ID="ASLI_ID"
+STUDENT_ID="25SP-028-AI"
 COURSE="CSC-203 Operating Systems"
 SEMESTER="Fall 2026"
 UNIVERSITY="UIT University"

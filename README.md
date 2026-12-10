@@ -632,7 +632,7 @@ one is implemented.
 |---|---|
 | **Name** | Huzaifa Akhtar |
 | **GitHub** | [@huzaifaakhtar7](https://github.com/huzaifaakhtar7) |
-| **Student ID** | ASLI_ID |
+| **Student ID** | 25SP-028-AI |
 | **Collaborators** | [@ahmedxali84](https://github.com/ahmedxali84) |
 
 ---
