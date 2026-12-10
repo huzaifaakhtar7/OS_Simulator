@@ -52,4 +52,5 @@ built with Bash + Zenity + Python 3 + standard Linux commands.
 - After every task, explain what was done in simple Roman Urdu.
 - Do not run Zenity windows; the user tests the GUI. Just give the command to test.
 - Never commit passwords, tokens or personal data.
+- Do not add Co-Authored-By or any AI attribution lines in commit messages.
 - After finishing every module, commit with a clear message and push to GitHub.
