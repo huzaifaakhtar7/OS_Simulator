@@ -1,0 +1,102 @@
+#!/bin/bash
+# =====================================================================
+# lib/sysinfo.sh - Modules 7 and 8 (sourced, not run).
+#
+#   system_info      : user, host, date, architecture, kernel, uptime
+#   memory_disk_info : RAM and disk usage bars, free -h, df -h, du -sh
+#   status_line      : one line (user, host, time, RAM) for the main menu
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# Module 7: System Information
+# The report is built inside { ... } and sent through a pipe to ui_text.
+# ---------------------------------------------------------------------
+system_info() {
+    {
+        echo "SYSTEM INFORMATION"
+        echo
+        echo "User Name      : $(whoami)"
+        echo "Host Name      : $(hostname)"
+        echo "Date and Time  : $(date)"
+        echo "Architecture   : $(uname -m)"
+        echo "Uptime         : $(uptime -p)"
+        echo
+        echo "Kernel and System (uname -a):"
+        echo "--------------------------------------------------"
+        uname -a
+        echo
+        echo "Uptime and Load (uptime):"
+        echo "--------------------------------------------------"
+        uptime
+    } | ui_text "System Information" ""
+}
+
+# ---------------------------------------------------------------------
+# Module 8: Memory and Disk Information
+# RAM values are taken from the "Mem:" line of free -h:
+#   Mem:  total  used  free  shared  buff/cache  available
+#         $2     $3    $4    $5      $6          $7
+# ---------------------------------------------------------------------
+
+# make_bar PERCENT
+# Prints a text bar like [██████████░░░░░░░░░░] 50%  (20 blocks = 100%).
+make_bar() {
+    local percent="$1" filled i bar=""
+    filled=$((percent * 20 / 100))       # how many of the 20 blocks are full
+    for ((i = 0; i < 20; i++)); do
+        if [ "$i" -lt "$filled" ]; then
+            bar+="█"
+        else
+            bar+="░"
+        fi
+    done
+    echo "[$bar] $percent%"
+}
+
+# ram_percent: used RAM in percent (free in KB: $2 = total, $3 = used).
+ram_percent() {
+    free | awk '/^Mem:/ {printf "%d", $3 * 100 / $2}'
+}
+
+memory_disk_info() {
+    local total used avail ram_pct disk_pct
+
+    ram_pct=$(ram_percent)
+    # Disk used in percent of "/": df prints e.g. " 41%"; tr keeps only digits.
+    disk_pct=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
+
+    # awk finds the line starting with "Mem:" and prints one column.
+    total=$(free -h | awk '/^Mem:/ {print $2}')
+    used=$(free -h | awk '/^Mem:/ {print $3}')
+    avail=$(free -h | awk '/^Mem:/ {print $7}')
+
+    {
+        echo "MEMORY AND DISK INFORMATION"
+        echo
+        echo "Total RAM      : $total"
+        echo "Used RAM       : $used"
+        echo "Available RAM  : $avail"
+        echo
+        echo "RAM Usage      : $(make_bar "$ram_pct")"
+        echo "Disk Usage (/) : $(make_bar "$disk_pct")"
+        echo
+        echo "Memory Usage (free -h):"
+        echo "--------------------------------------------------"
+        free -h
+        echo
+        echo "Disk Usage (df -h):"
+        echo "--------------------------------------------------"
+        df -h
+        echo
+        echo "Project Folder Size (du -sh .):"
+        echo "--------------------------------------------------"
+        # "." = current folder; os_simulator.sh did "cd" into the project.
+        du -sh .
+    } | ui_text "Memory and Disk Info" ""
+}
+
+# status_line
+# One line of markup for the main menu: user, host, time and RAM usage.
+status_line() {
+    printf '%s' "👤 <b>$(escape_markup "$(whoami)")</b>   🖥️ <b>$(escape_markup "$(hostname)")</b>   🕒 <b>$(date '+%H:%M')</b>   🧠 RAM <b>$(ram_percent)%</b>"
+}
