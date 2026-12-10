@@ -43,8 +43,8 @@ APP_ICON="computer"          # icon name from the system icon theme
 # Project information (shown in "About").
 # >>> Put your own name and student ID here. <<<
 APP_VERSION="1.0"
-STUDENT_NAME="<NAME>"
-STUDENT_ID="<ID>"
+STUDENT_NAME="Huzaifa Akhtar"
+STUDENT_ID="YOUR_STUDENT_ID"
 COURSE="CSC-203 Operating Systems"
 SEMESTER="Fall 2026"
 UNIVERSITY="UIT University"

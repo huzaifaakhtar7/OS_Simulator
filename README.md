@@ -241,6 +241,7 @@ OS_Simulator/
 ├── output/                      # result files and saved reports (not in git)
 ├── logs/                        # activity.log, created when the app runs (not in git)
 ├── docs/
+│   ├── Project_Report.md        # project report (17 sections from the lab manual)
 │   └── screenshots/             # screenshots for this README
 ├── CLAUDE.md                    # project rules and coding guidelines
 ├── README.md                    # this file
@@ -521,27 +522,30 @@ python3 algorithms/sync_counter.py 4 50000
 <a id="screenshots"></a>
 ## 📸 Screenshots
 
-> Screenshots go in [`docs/screenshots/`](docs/screenshots/). To take one in
-> Ubuntu, press the **Print Screen** key, or run `gnome-screenshot -w` to
-> capture the active window.
+> **How to add a screenshot:** add the image to `docs/screenshots/` with this
+> exact name and replace the placeholder with `![name](docs/screenshots/name.png)`,
+> for example `![02-main-menu](docs/screenshots/02-main-menu.png)`.
+>
+> To take a screenshot in Ubuntu, press the **Print Screen** key, or run
+> `gnome-screenshot -w` to capture the active window.
 
-| # | Screen | Screenshot |
-|---|---|---|
-| 1 | Boot splash screen | ![Splash](docs/screenshots/01-splash.png) |
-| 2 | Main menu | ![Main menu](docs/screenshots/02-main-menu.png) |
-| 3 | File Management | ![File Management](docs/screenshots/03-file-management.png) |
-| 4 | Process Management | ![Process Management](docs/screenshots/04-process-management.png) |
-| 5 | FCFS result | ![FCFS result](docs/screenshots/05-fcfs-result.png) |
-| 6 | Round Robin result | ![Round Robin result](docs/screenshots/06-round-robin-result.png) |
-| 7 | Compare All scheduling | ![Compare scheduling](docs/screenshots/07-compare-scheduling.png) |
-| 8 | Memory allocation | ![Memory allocation](docs/screenshots/08-memory-allocation.png) |
-| 9 | Compare All memory | ![Compare memory](docs/screenshots/09-compare-memory.png) |
-| 10 | Shared counter (sync) | ![Sync counter](docs/screenshots/10-sync-counter.png) |
-| 11 | System Information | ![System info](docs/screenshots/11-system-info.png) |
-| 12 | Memory and Disk Information | ![Memory and disk](docs/screenshots/12-memory-disk.png) |
-| 13 | Command Execution | ![Command execution](docs/screenshots/13-command-execution.png) |
-| 14 | Activity Log | ![Activity log](docs/screenshots/14-activity-log.png) |
-| 15 | Exit / shutdown | ![Exit](docs/screenshots/15-exit.png) |
+| # | Screen | File name | Screenshot |
+|---|---|---|---|
+| 1 | Boot splash screen | `01-splash.png` | 📷 coming soon |
+| 2 | Main menu with status line | `02-main-menu.png` | 📷 coming soon |
+| 3 | File Management | `03-file-management.png` | 📷 coming soon |
+| 4 | Process Management | `04-process-management.png` | 📷 coming soon |
+| 5 | FCFS result with Gantt chart | `05-fcfs-result.png` | 📷 coming soon |
+| 6 | Round Robin result | `06-round-robin-result.png` | 📷 coming soon |
+| 7 | Compare All (CPU scheduling) | `07-compare-scheduling.png` | 📷 coming soon |
+| 8 | Memory allocation result | `08-memory-allocation.png` | 📷 coming soon |
+| 9 | Compare All (memory) | `09-compare-memory.png` | 📷 coming soon |
+| 10 | Shared counter: race condition vs Lock | `10-sync-counter.png` | 📷 coming soon |
+| 11 | System Information | `11-system-info.png` | 📷 coming soon |
+| 12 | Memory and Disk Information | `12-memory-disk.png` | 📷 coming soon |
+| 13 | Command Execution | `13-command-execution.png` | 📷 coming soon |
+| 14 | Activity Log | `14-activity-log.png` | 📷 coming soon |
+| 15 | Exit / shutdown | `15-exit.png` | 📷 coming soon |
 
 ---
 
@@ -600,23 +604,22 @@ input, and the Bash menus were tested with every option and with Cancel.
 <a id="lab-mapping"></a>
 ## 📊 Lab Requirements Mapping
 
-> Fill in the **Marks** column from the lab manual's evaluation criteria.
+Evaluation criteria from the lab manual (total **100 marks**) and where each
+one is implemented.
 
-| Lab requirement | Marks | Where it is implemented |
-|---|---|---|
-| GUI main menu with Zenity, loops until Exit | | `os_simulator.sh`: main `while true` loop, `status_line`, `show_splash`, `show_welcome` |
-| File Management (inside `workspace/`) | | `file_management`, `fm_create_file`, `fm_display_files`, `fm_read_file`, `fm_rename_file`, `fm_copy_file`, `fm_delete_file`, `fm_create_dir`, `fm_delete_dir`, `validate_name` |
-| Process Management (view, search, PID, usage, terminate) | | `process_management`, `pm_view_all`, `pm_search`, `pm_view_pid`, `pm_usage`, `pm_top5`, `pm_terminate`, `process_summary` |
-| CPU Scheduling (FCFS, SJF, Priority, Round Robin) | | `algorithms/fcfs.py`, `sjf.py`, `priority.py`, `round_robin.py`, `compare_scheduling.py`; Bash: `cpu_scheduling`, `cpu_run`, `cpu_ask_input` |
-| Memory Allocation (First, Best, Worst Fit) | | `algorithms/first_fit.py`, `best_fit.py`, `worst_fit.py`, `compare_memory.py`; Bash: `memory_allocation`, `mem_run` |
-| Process Synchronization (shared memory, Lock) | | `algorithms/sync_counter.py`; Bash: `process_sync` |
-| System Information | | `system_info` |
-| Memory and Disk Information | | `memory_disk_info`, `make_bar` |
-| Command Execution (safe commands only) | | `command_execution` |
-| Exit with confirmation | | `confirm_exit`, `show_shutdown` |
-| Input validation and Cancel handling | | `validate_name`, `ask_count`, `ask_sizes`, `cpu_ask_input`, `\|\| return` after every dialog |
-| Bash ↔ Python integration (`sys.argv`, output in Zenity) | | `run_algorithm`, `show_result`, `save_report` |
-| Documentation and code comments | | `README.md`, comments in every function, `show_help`, `show_about` |
+| # | Evaluation criterion | Marks | Where it is implemented |
+|---|---|:---:|---|
+| 1 | GUI Design and Navigation using Zenity | 10 | `os_simulator.sh`: main `while true` menu loop, every sub-menu loop, `status_line`, `show_splash`, `show_welcome`, `msg_success` / `msg_error` / `msg_info` / `ask_confirm`, `show_help`, `show_about`, `view_activity_log`, `confirm_exit`, `show_shutdown` |
+| 2 | File Management | 10 | `file_management`, `fm_create_file`, `fm_display_files`, `fm_read_file`, `fm_rename_file`, `fm_copy_file`, `fm_delete_file`, `fm_create_dir`, `fm_delete_dir`, `validate_name`, `pick_item` |
+| 3 | Process Management | 10 | `process_management`, `process_summary`, `pm_view_all`, `pm_search`, `pm_view_pid`, `pm_usage`, `pm_top5`, `pm_terminate` |
+| 4 | CPU Scheduling | 20 | `algorithms/fcfs.py`, `sjf.py`, `priority.py`, `round_robin.py`, `compare_scheduling.py`; Bash: `cpu_scheduling`, `cpu_run`, `cpu_ask_input`, `cpu_example_menu` |
+| 5 | Memory Allocation | 15 | `algorithms/first_fit.py`, `best_fit.py`, `worst_fit.py`, `compare_memory.py`; Bash: `memory_allocation`, `mem_run`, `ask_count`, `ask_sizes`, `mem_example_menu` |
+| 6 | Process Synchronization | 15 | `algorithms/sync_counter.py` (`multiprocessing.Value`, `Process`, `Lock`); Bash: `process_sync` |
+| 7 | System Information and Memory/Disk Information | 5 | `system_info`, `memory_disk_info`, `make_bar` |
+| 8 | Bash and Python Integration | 5 | `run_algorithm`, `show_result`, `save_report` (arguments through `sys.argv`, exit code 1 on error, output in `zenity --text-info`) |
+| 9 | Project Report and Documentation | 5 | `README.md`, [`docs/Project_Report.md`](docs/Project_Report.md), comments in every function |
+| 10 | Project Demonstration and Viva | 5 | [Quick Demo](#installation) with Example Data; Command Execution (`command_execution`) and the safety rules are shown during the demo |
+| | **Total** | **100** | |
 
 ---
 
@@ -627,7 +630,7 @@ input, and the Bash menus were tested with every option and with Cancel.
 |---|---|
 | **Name** | Huzaifa Akhtar |
 | **GitHub** | [@huzaifaakhtar7](https://github.com/huzaifaakhtar7) |
-| **Student ID** | `<ADD>` |
+| **Student ID** | YOUR_STUDENT_ID |
 | **Collaborators** | [@ahmedxali84](https://github.com/ahmedxali84) |
 
 ---
