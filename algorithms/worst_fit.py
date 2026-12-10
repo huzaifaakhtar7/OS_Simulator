@@ -71,19 +71,27 @@ def find_block(size, remaining):
     return worst
 
 
-def main():
-    blocks, processes = read_input(sys.argv[1:])
-
-    # remaining[i] = free space still left in block i (starts = full size)
-    remaining = blocks[:]
-    # allocation[j] = block index given to process j (-1 = not allocated)
+def allocate(blocks, processes):
+    """
+    Give every process a block using find_block().
+    Returns (allocation, remaining):
+      allocation[j] = block index given to process j (-1 = not allocated)
+      remaining[i]  = free space still left in block i
+    (compare_memory.py also uses this function.)
+    """
+    remaining = blocks[:]                # starts = full block sizes
     allocation = []
-
     for size in processes:
         b = find_block(size, remaining)
         if b != -1:
             remaining[b] -= size         # use part of the block
         allocation.append(b)
+    return allocation, remaining
+
+
+def main():
+    blocks, processes = read_input(sys.argv[1:])
+    allocation, remaining = allocate(blocks, processes)
 
     # ----- Table 1: processes -----
     print("Worst Fit Memory Allocation")

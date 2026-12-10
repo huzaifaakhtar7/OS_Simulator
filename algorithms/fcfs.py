@@ -90,19 +90,28 @@ def print_table(procs, title):
 
 def print_gantt(gantt):
     """
-    Print a text Gantt chart like:  |  P1  |  P2  |
-                                    0      5      8
-    gantt is a list of (label, start, end). Long charts are split into
-    rows of 10 boxes so they fit in the window.
+    Print a text Gantt chart. The width of each box is PROPORTIONAL to
+    its duration, so a longer burst gets a wider box:
+        |      P1      |   P2    | P3  |
+        0              5         8     10
+    gantt is a list of (label, start, end). "IDLE" boxes show the time
+    when the CPU had nothing to run. Long charts are split into rows of
+    10 boxes so they fit in the window.
     """
     print()
-    print("Gantt Chart:")
+    print("Gantt Chart (box width = duration):")
     for r in range(0, len(gantt), 10):
         row = gantt[r:r + 10]
+        # scale = characters per time unit. Up to 3, but smaller when the
+        # row is long, so one row is never much wider than ~80 characters.
+        total = row[-1][2] - row[0][1]
+        scale = min(3.0, 80.0 / total)
         top = "|"
         bottom = str(row[0][1])               # start time of the row
         for label, start, end in row:
-            width = max(len(label), len(str(end))) + 4
+            # box must also fit the label and the time printed under it
+            width = max(round((end - start) * scale),
+                        len(label) + 2, len(str(end)) + 1)
             top += label.center(width) + "|"
             # put the end time exactly under the "|" just added
             bottom = bottom.ljust(len(top) - 1) + str(end)

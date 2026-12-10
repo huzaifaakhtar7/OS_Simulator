@@ -10,6 +10,7 @@
 # Module 7  : System Information
 # Module 8  : Memory and Disk Information
 # Module 9  : Command Execution (fixed list of safe commands)
+# Extra     : Activity Log (logs/activity.log), Save Report, Compare All
 # Module 10 : Exit with a "Are you sure?" confirmation.
 #
 # Every menu option calls its own Bash function.
@@ -59,6 +60,16 @@ escape_markup() {
     printf '%s' "$s"
 }
 
+# Activity log: every operation is written here with date and time.
+LOG_FILE="logs/activity.log"
+
+# log_action TEXT
+# Adds one line like "[2026-12-10 22:30:15] Create File: ..." to the log.
+# ">>" appends to the end of the file (">" would overwrite it).
+log_action() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG_FILE"
+}
+
 # notify TEXT
 # Small desktop pop-up. Runs in the background with a 5 second limit,
 # and all output is hidden, so if notifications do not work on this
@@ -68,7 +79,9 @@ notify() {
 }
 
 # msg_success TITLE TEXT  -> green ✅ message + notification pop-up
+# Every success is also written to the activity log.
 msg_success() {
+    log_action "$1: $2"
     zenity --info --title="$1" --icon="emblem-default" --width="$MSG_W" \
         --text="<span foreground='$C_GREEN'><big><b>✅ Success</b></big></span>\n\n$(escape_markup "$2")"
     notify "✅ $2"
@@ -110,7 +123,7 @@ if ! command -v python3 > /dev/null 2>&1; then
 fi
 
 # Make sure the working folders exist (-p = no error if already there).
-mkdir -p algorithms workspace output
+mkdir -p algorithms workspace output logs
 
 # ---------------------------------------------------------------------
 # Module functions
@@ -559,43 +572,105 @@ process_management() {
 }
 
 # ---------------------------------------------------------------------
+# Shared helpers for algorithm results (Modules 4, 5 and 6)
+# ---------------------------------------------------------------------
+SAVE_LABEL="💾 Save Report"
+
+# run_algorithm TITLE FILE ARGS...
+# Runs algorithms/FILE.py with ARGS (the numbers), saves the output in
+# output/FILE_result.txt, writes a line in the activity log and shows
+# the result. If Python exits with code 1, its "Error: ..." is shown.
+run_algorithm() {
+    local title="$1" file="$2"
+    shift 2                              # now "$@" = only the numbers
+    local out_file="output/${file}_result.txt"
+
+    # Run Python directly with the argument list (no eval / bash -c).
+    if python3 "algorithms/$file.py" "$@" > "$out_file" 2>&1; then
+        log_action "Ran $title with input: $*"
+        show_result "$title Result" "$out_file" "$file"
+    else
+        msg_error "$title Error" "$(cat "$out_file")"
+    fi
+}
+
+# show_result TITLE FILE NAME
+# Shows a result file with two buttons: "Close" and "💾 Save Report".
+# --extra-button adds the second button. When it is clicked, zenity
+# prints the button label, so we compare the output with SAVE_LABEL.
+show_result() {
+    local button
+    button=$(zenity --text-info --title="$1" --filename="$2" \
+        --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H" \
+        --ok-label="Close" --extra-button="$SAVE_LABEL")
+    if [ "$button" = "$SAVE_LABEL" ]; then
+        save_report "$2" "$3"
+    fi
+}
+
+# save_report FILE NAME
+# Copies FILE to output/NAME_<date>_<time>.txt, e.g.
+# output/fcfs_2026-12-10_22-30-15.txt (seconds avoid overwriting).
+save_report() {
+    local dest
+    dest="output/${2}_$(date '+%Y-%m-%d_%H-%M-%S').txt"
+    if cp "$1" "$dest"; then
+        msg_success "Save Report" "Report saved successfully to: $PWD/$dest"
+    else
+        msg_error "Save Report" "Could not save the report."
+    fi
+}
+
+# ---------------------------------------------------------------------
 # Module 4: CPU Scheduling Algorithms (FCFS, SJF, Priority, Round Robin)
 # Bash collects the input with Zenity, runs the Python algorithm with
 # command-line arguments, saves the result in output/ and shows it.
 # All values are limited to 3 digits (0-999) to keep the output readable.
 # ---------------------------------------------------------------------
 
-# run_cpu_algorithm NAME FILE
-# NAME = shown in titles, FILE = python file name without .py
-run_cpu_algorithm() {
-    local name="$1" file="$2" n i result at bt pr quantum out_file
-    local -a args
+# Lab manual example (used by "Use Example Data"):
+# P1 (AT 0, BT 5), P2 (AT 0, BT 3), P3 (AT 0, BT 2) = "3 0 5 0 3 0 2".
+# Priority (2, 1, 3) and quantum (2) are added for Priority / Round Robin.
+EX_CPU_AT=(0 0 0)
+EX_CPU_BT=(5 3 2)
+EX_CPU_PR=(2 1 3)
+EX_CPU_Q=2
 
-    # Round Robin needs the time quantum first (it is the first argument).
-    if [ "$file" = "round_robin" ]; then
-        quantum=$(zenity --entry --width="$FORM_W" --title="$name" --text="Enter the Time Quantum (1-999):") || return
-        if ! [[ "$quantum" =~ ^[1-9][0-9]{0,2}$ ]]; then
-            msg_error "$name" "Time quantum must be a whole number from 1 to 999."
-            return
+# The input of one run is kept in these global arrays
+# (filled by cpu_ask_input or copied from the example).
+CPU_AT=(); CPU_BT=(); CPU_PR=(); CPU_Q=""
+
+# cpu_ask_input TITLE NEED_PR NEED_Q
+# Asks the quantum (if NEED_Q = yes), the number of processes, then one
+# form per process. Fills CPU_AT, CPU_BT, CPU_PR and CPU_Q.
+# Returns 1 on Cancel or invalid input.
+cpu_ask_input() {
+    local title="$1" need_pr="$2" need_q="$3" n i result at bt pr
+    CPU_AT=(); CPU_BT=(); CPU_PR=(); CPU_Q=""
+
+    if [ "$need_q" = "yes" ]; then
+        CPU_Q=$(zenity --entry --width="$FORM_W" --title="$title" \
+            --text="Enter the Time Quantum (1-999):") || return 1
+        if ! [[ "$CPU_Q" =~ ^[1-9][0-9]{0,2}$ ]]; then
+            msg_error "$title" "Time quantum must be a whole number from 1 to 999."
+            return 1
         fi
-        args+=("$quantum")
     fi
 
     # ask_count is defined in Module 5 (checks 1-10).
-    n=$(ask_count "$name" "processes") || return
-    args+=("$n")
+    n=$(ask_count "$title" "processes") || return 1
 
     # One form per process: Arrival Time, Burst Time (and Priority).
     for ((i = 1; i <= n; i++)); do
-        if [ "$file" = "priority" ]; then
+        if [ "$need_pr" = "yes" ]; then
             result=$(zenity --forms --width="$FORM_W" --title="Process P$i" --separator="|" \
                 --text="Enter the details of process P$i\n(lower priority number = higher priority)" \
                 --add-entry="Arrival Time" --add-entry="Burst Time" \
-                --add-entry="Priority") || return
+                --add-entry="Priority") || return 1
         else
             result=$(zenity --forms --width="$FORM_W" --title="Process P$i" --separator="|" \
                 --text="Enter the details of process P$i" \
-                --add-entry="Arrival Time" --add-entry="Burst Time") || return
+                --add-entry="Arrival Time" --add-entry="Burst Time") || return 1
         fi
 
         # Split "AT|BT|PR" at "|" into at, bt, pr.
@@ -604,34 +679,77 @@ run_cpu_algorithm() {
         # AT: 0 or more. ^[0-9]{1,3}$ = 1 to 3 digits, nothing else.
         if ! [[ "$at" =~ ^[0-9]{1,3}$ ]]; then
             msg_error "Process P$i" "Arrival Time of P$i must be a whole number from 0 to 999."
-            return
+            return 1
         fi
         # BT: 1 or more (first digit cannot be 0).
         if ! [[ "$bt" =~ ^[1-9][0-9]{0,2}$ ]]; then
             msg_error "Process P$i" "Burst Time of P$i must be a whole number from 1 to 999."
-            return
+            return 1
         fi
-        args+=("$at" "$bt")
+        if [ "$need_pr" = "yes" ] && ! [[ "$pr" =~ ^[0-9]{1,3}$ ]]; then
+            msg_error "Process P$i" "Priority of P$i must be a whole number from 0 to 999."
+            return 1
+        fi
+        CPU_AT+=("$at"); CPU_BT+=("$bt"); CPU_PR+=("$pr")
+    done
+}
 
-        if [ "$file" = "priority" ]; then
-            if ! [[ "$pr" =~ ^[0-9]{1,3}$ ]]; then
-                msg_error "Process P$i" "Priority of P$i must be a whole number from 0 to 999."
-                return
-            fi
-            args+=("$pr")
-        fi
+# cpu_run NAME FILE MODE
+# NAME = shown in titles, FILE = python file without .py,
+# MODE = "manual" (ask the user) or "example" (lab manual data).
+cpu_run() {
+    local name="$1" file="$2" mode="$3" need_pr="no" need_q="no" i
+    local -a args
+
+    # Which extra values does this algorithm need?
+    case "$file" in
+        priority)           need_pr="yes" ;;
+        round_robin)        need_q="yes" ;;
+        compare_scheduling) need_pr="yes"; need_q="yes" ;;
+    esac
+
+    if [ "$mode" = "example" ]; then
+        CPU_AT=("${EX_CPU_AT[@]}"); CPU_BT=("${EX_CPU_BT[@]}")
+        CPU_PR=("${EX_CPU_PR[@]}"); CPU_Q="$EX_CPU_Q"
+    else
+        cpu_ask_input "$name" "$need_pr" "$need_q" || return
+    fi
+
+    # Build the argument list, e.g. FCFS: n AT1 BT1 AT2 BT2 ...
+    # Round Robin starts with the quantum, Priority adds PR per process,
+    # Compare All needs both: quantum n AT1 BT1 PR1 ...
+    [ "$need_q" = "yes" ] && args+=("$CPU_Q")
+    args+=("${#CPU_AT[@]}")              # n = number of processes
+    for ((i = 0; i < ${#CPU_AT[@]}; i++)); do
+        args+=("${CPU_AT[$i]}" "${CPU_BT[$i]}")
+        [ "$need_pr" = "yes" ] && args+=("${CPU_PR[$i]}")
     done
 
-    out_file="output/${file}_result.txt"
+    run_algorithm "$name" "$file" "${args[@]}"
+}
 
-    # Run Python directly with the argument list (no eval / bash -c).
-    if python3 "algorithms/$file.py" "${args[@]}" > "$out_file" 2>&1; then
-        zenity --text-info --title="$name Result" --filename="$out_file" \
-            --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
-    else
-        # exit code 1 -> the file contains the "Error: ..." message
-        msg_error "$name Error" "$(cat "$out_file")"
-    fi
+# cpu_example_menu
+# Small list to choose which algorithm runs with the lab manual example.
+cpu_example_menu() {
+    local choice
+    choice=$(zenity --list --title="📘 Use Example Data" \
+        --text="<b>Lab manual example:</b> P1 (AT 0, BT 5), P2 (AT 0, BT 3), P3 (AT 0, BT 2)\nPriority: P1=2, P2=1, P3=3     Round Robin quantum = 2\n\n<b>Run the example with:</b>" \
+        --column="No." --column="Algorithm" \
+        1 "1️⃣ FCFS" \
+        2 "⏱️ SJF" \
+        3 "⭐ Priority Scheduling" \
+        4 "🔄 Round Robin" \
+        5 "📊 Compare All" \
+        --width="$MENU_W" --height="$MENU_H") || return   # Cancel
+
+    case "${choice%%|*}" in
+        1) cpu_run "FCFS" fcfs example ;;
+        2) cpu_run "SJF" sjf example ;;
+        3) cpu_run "Priority Scheduling" priority example ;;
+        4) cpu_run "Round Robin" round_robin example ;;
+        5) cpu_run "Compare All Scheduling" compare_scheduling example ;;
+        *) msg_error "No Selection" "Please select an algorithm from the list." ;;
+    esac
 }
 
 # ----- CPU Scheduling sub-menu -----
@@ -647,7 +765,9 @@ cpu_scheduling() {
             2 "⏱️ SJF (Shortest Job First, Non-Preemptive)" \
             3 "⭐ Priority Scheduling (Non-Preemptive)" \
             4 "🔄 Round Robin" \
-            5 "🔙 Back to Main Menu" \
+            5 "📊 Compare All (same data, all 4 algorithms)" \
+            6 "📘 Use Example Data (lab manual)" \
+            7 "🔙 Back to Main Menu" \
             --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
@@ -657,11 +777,13 @@ cpu_scheduling() {
         choice="${choice%%|*}"
 
         case "$choice" in
-            1) run_cpu_algorithm "FCFS" fcfs ;;
-            2) run_cpu_algorithm "SJF" sjf ;;
-            3) run_cpu_algorithm "Priority Scheduling" priority ;;
-            4) run_cpu_algorithm "Round Robin" round_robin ;;
-            5) return ;;
+            1) cpu_run "FCFS" fcfs manual ;;
+            2) cpu_run "SJF" sjf manual ;;
+            3) cpu_run "Priority Scheduling" priority manual ;;
+            4) cpu_run "Round Robin" round_robin manual ;;
+            5) cpu_run "Compare All Scheduling" compare_scheduling manual ;;
+            6) cpu_example_menu ;;
+            7) return ;;
             *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
@@ -672,6 +794,10 @@ cpu_scheduling() {
 # Bash collects the input with Zenity, runs the Python algorithm with
 # command-line arguments, saves the result in output/ and shows it.
 # ---------------------------------------------------------------------
+
+# Lab manual example (used by "Use Example Data").
+EX_MEM_BLOCKS=(100 500 200 300 600)
+EX_MEM_PROCS=(212 417 112 426)
 
 # ask_count TITLE WHAT
 # Asks "how many" (1-10) and prints the number. Returns 1 on Cancel/bad input.
@@ -722,33 +848,50 @@ ask_sizes() {
     echo "${sizes[*]}"
 }
 
-# run_memory_algorithm NAME FILE
-# NAME = shown in titles (e.g. "First Fit"), FILE = python file without .py
-run_memory_algorithm() {
-    local name="$1" file="$2" nb np blocks procs out_file
-    local -a args b_arr p_arr
+# mem_run NAME FILE MODE
+# NAME = shown in titles, FILE = python file without .py,
+# MODE = "manual" (ask the user) or "example" (lab manual data).
+mem_run() {
+    local name="$1" file="$2" mode="$3" nb np blocks procs
+    local -a b_arr p_arr
 
-    nb=$(ask_count "$name" "memory blocks") || return
-    blocks=$(ask_sizes "$name" "Block" "$nb") || return
-    np=$(ask_count "$name" "processes") || return
-    procs=$(ask_sizes "$name" "Process" "$np") || return
-
-    # Build the argument list: nb B1 B2 .. np P1 P2 ..
-    # $blocks and $procs only contain checked numbers, so splitting
-    # them at spaces with "read -a" is safe.
-    read -r -a b_arr <<< "$blocks"
-    read -r -a p_arr <<< "$procs"
-    args=("$nb" "${b_arr[@]}" "$np" "${p_arr[@]}")
-
-    out_file="output/${file}_result.txt"
-
-    # Run Python directly (no eval / bash -c). 2>&1 saves errors too.
-    if python3 "algorithms/$file.py" "${args[@]}" > "$out_file" 2>&1; then
-        zenity --text-info --title="$name Result" --filename="$out_file" \
-            --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
+    if [ "$mode" = "example" ]; then
+        b_arr=("${EX_MEM_BLOCKS[@]}")
+        p_arr=("${EX_MEM_PROCS[@]}")
     else
-        msg_error "$name Error" "$(cat "$out_file")"
+        nb=$(ask_count "$name" "memory blocks") || return
+        blocks=$(ask_sizes "$name" "Block" "$nb") || return
+        np=$(ask_count "$name" "processes") || return
+        procs=$(ask_sizes "$name" "Process" "$np") || return
+        # $blocks and $procs only contain checked numbers, so splitting
+        # them at spaces with "read -a" is safe.
+        read -r -a b_arr <<< "$blocks"
+        read -r -a p_arr <<< "$procs"
     fi
+
+    # Argument list: nb B1 B2 .. np P1 P2 ..  (${#array[@]} = its length)
+    run_algorithm "$name" "$file" "${#b_arr[@]}" "${b_arr[@]}" "${#p_arr[@]}" "${p_arr[@]}"
+}
+
+# mem_example_menu: choose which method runs with the lab manual example.
+mem_example_menu() {
+    local choice
+    choice=$(zenity --list --title="📘 Use Example Data" \
+        --text="<b>Lab manual example:</b>\nBlocks: 100, 500, 200, 300, 600\nProcesses: 212, 417, 112, 426\n\n<b>Run the example with:</b>" \
+        --column="No." --column="Method" \
+        1 "🥇 First Fit" \
+        2 "🎯 Best Fit" \
+        3 "📦 Worst Fit" \
+        4 "📊 Compare All" \
+        --width="$MENU_W" --height="$MENU_H") || return   # Cancel
+
+    case "${choice%%|*}" in
+        1) mem_run "First Fit" first_fit example ;;
+        2) mem_run "Best Fit" best_fit example ;;
+        3) mem_run "Worst Fit" worst_fit example ;;
+        4) mem_run "Compare All Memory" compare_memory example ;;
+        *) msg_error "No Selection" "Please select a method from the list." ;;
+    esac
 }
 
 # ----- Memory Allocation sub-menu -----
@@ -763,7 +906,9 @@ memory_allocation() {
             1 "🥇 First Fit" \
             2 "🎯 Best Fit" \
             3 "📦 Worst Fit" \
-            4 "🔙 Back to Main Menu" \
+            4 "📊 Compare All (same data, all 3 methods)" \
+            5 "📘 Use Example Data (lab manual)" \
+            6 "🔙 Back to Main Menu" \
             --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
@@ -773,10 +918,12 @@ memory_allocation() {
         choice="${choice%%|*}"
 
         case "$choice" in
-            1) run_memory_algorithm "First Fit" first_fit ;;
-            2) run_memory_algorithm "Best Fit"  best_fit ;;
-            3) run_memory_algorithm "Worst Fit" worst_fit ;;
-            4) return ;;
+            1) mem_run "First Fit" first_fit manual ;;
+            2) mem_run "Best Fit" best_fit manual ;;
+            3) mem_run "Worst Fit" worst_fit manual ;;
+            4) mem_run "Compare All Memory" compare_memory manual ;;
+            5) mem_example_menu ;;
+            6) return ;;
             *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
@@ -828,8 +975,8 @@ process_sync() {
     rm -f output/sync_status.txt
 
     if [ "$rc" = "0" ]; then
-        zenity --text-info --title="Process Synchronization Result" \
-            --filename="$out_file" --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
+        log_action "Ran Process Synchronization with $n_proc processes, $n_inc increments"
+        show_result "Process Synchronization Result" "$out_file" "sync"
     else
         msg_error "Process Synchronization" "$(cat "$out_file")"
     fi
@@ -867,8 +1014,28 @@ system_info() {
 #   Mem:  total  used  free  shared  buff/cache  available
 #         $2     $3    $4    $5      $6          $7
 # ---------------------------------------------------------------------
+# make_bar PERCENT
+# Prints a text bar like [██████████░░░░░░░░░░] 50%  (20 blocks = 100%).
+make_bar() {
+    local percent="$1" filled i bar=""
+    filled=$((percent * 20 / 100))       # how many of the 20 blocks are full
+    for ((i = 0; i < 20; i++)); do
+        if [ "$i" -lt "$filled" ]; then
+            bar+="█"
+        else
+            bar+="░"
+        fi
+    done
+    echo "[$bar] $percent%"
+}
+
 memory_disk_info() {
-    local total used avail
+    local total used avail ram_pct disk_pct
+
+    # RAM used in percent: free (in KB), "Mem:" line, $3 = used, $2 = total.
+    ram_pct=$(free | awk '/^Mem:/ {printf "%d", $3 * 100 / $2}')
+    # Disk used in percent of "/": df prints e.g. " 41%"; tr keeps only digits.
+    disk_pct=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
 
     # awk finds the line starting with "Mem:" and prints one column.
     total=$(free -h | awk '/^Mem:/ {print $2}')
@@ -881,6 +1048,9 @@ memory_disk_info() {
         echo "Total RAM      : $total"
         echo "Used RAM       : $used"
         echo "Available RAM  : $avail"
+        echo
+        echo "RAM Usage      : $(make_bar "$ram_pct")"
+        echo "Disk Usage (/) : $(make_bar "$disk_pct")"
         echo
         echo "Memory Usage (free -h):"
         echo "--------------------------------------------------"
@@ -938,6 +1108,7 @@ command_execution() {
                continue ;;
         esac
 
+        log_action "Command Execution: ran \"$cmd_name\""
         # Show the command and its output. show_text is defined in Module 3.
         { echo "\$ $cmd_name"; echo; echo "$output"; } | show_text "⌨️ Command: $cmd_name"
     done
@@ -950,8 +1121,36 @@ command_execution() {
 # ---------------------------------------------------------------------
 confirm_exit() {
     if ask_confirm "🚪 Exit" "Are you sure you want to exit?"; then
+        log_action "OS Simulator closed"
         show_shutdown
         exit 0
+    fi
+}
+
+# ---------------------------------------------------------------------
+# Activity Log viewer (main menu option "📜 View Activity Log")
+# Shows logs/activity.log with a "Clear Log" button.
+# ---------------------------------------------------------------------
+CLEAR_LABEL="🗑️ Clear Log"
+
+view_activity_log() {
+    local button
+    # -s = file exists and is not empty
+    if [ ! -s "$LOG_FILE" ]; then
+        msg_info "Activity Log" "The activity log is empty."
+        return
+    fi
+    # --extra-button adds "Clear Log"; zenity prints its label when clicked.
+    button=$(zenity --text-info --title="📜 Activity Log" --filename="$LOG_FILE" \
+        --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H" \
+        --ok-label="Close" --extra-button="$CLEAR_LABEL")
+
+    if [ "$button" = "$CLEAR_LABEL" ]; then
+        if ask_confirm "Clear Log" "Are you sure you want to clear the activity log?"; then
+            # ": >" empties the file (":" does nothing, ">" truncates).
+            : > "$LOG_FILE"
+            msg_success "Clear Log" "Activity log cleared successfully."
+        fi
     fi
 }
 
@@ -1020,6 +1219,7 @@ status_line() {
 # ---------------------------------------------------------------------
 # Program start: splash screen, then the welcome message.
 # ---------------------------------------------------------------------
+log_action "OS Simulator started by $(whoami)"
 show_splash
 show_welcome
 
@@ -1030,6 +1230,7 @@ show_welcome
 while true; do
     # Show the menu. Column 1 (No.) is hidden with --hide-column=1, but it
     # is still the value that zenity returns when a row is chosen.
+    # Exit keeps number 9; the Activity Log (10) is shown above it.
     # The status line is built again every time, so time and RAM are fresh.
     choice=$(zenity --list \
         --title="🖥️ Operating System Simulator" \
@@ -1044,6 +1245,7 @@ while true; do
         6 "ℹ️ System Information"         "User, host, kernel and uptime" \
         7 "💾 Memory and Disk Info"       "RAM, disk usage and folder size" \
         8 "⌨️ Command Execution"          "Run safe commands (date, ls, ...)" \
+        10 "📜 View Activity Log"         "History of all operations" \
         9 "🚪 Exit"                       "Shut down the simulator" \
         --width="$MENU_W" --height="$MENU_H")
 
@@ -1075,6 +1277,7 @@ while true; do
         7) memory_disk_info ;;
         8) command_execution ;;
         9) confirm_exit ;;
+        10) view_activity_log ;;
         *) msg_error "Invalid Option" "Invalid option selected." ;;
     esac
 done
