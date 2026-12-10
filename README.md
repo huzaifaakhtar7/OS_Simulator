@@ -242,6 +242,8 @@ OS_Simulator/
 ├── logs/                        # activity.log, created when the app runs (not in git)
 ├── docs/
 │   ├── Project_Report.md        # project report (17 sections from the lab manual)
+│   ├── Project_Report.pdf       # the same report as a PDF
+│   ├── make_pdf.sh              # builds the PDF (Python venv in .venv + weasyprint)
 │   └── screenshots/             # screenshots for this README
 ├── CLAUDE.md                    # project rules and coding guidelines
 ├── README.md                    # this file
@@ -630,7 +632,7 @@ one is implemented.
 |---|---|
 | **Name** | Huzaifa Akhtar |
 | **GitHub** | [@huzaifaakhtar7](https://github.com/huzaifaakhtar7) |
-| **Student ID** | YOUR_STUDENT_ID |
+| **Student ID** | ASLI_ID |
 | **Collaborators** | [@ahmedxali84](https://github.com/ahmedxali84) |
 
 ---

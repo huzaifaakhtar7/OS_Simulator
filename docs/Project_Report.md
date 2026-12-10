@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | **Student Name** | Huzaifa Akhtar |
-| **Student ID** | YOUR_STUDENT_ID |
+| **Student ID** | ASLI_ID |
 | **Course** | CSC-203 Operating Systems |
 | **Semester** | Fall 2026 |
 | **University** | UIT University |
