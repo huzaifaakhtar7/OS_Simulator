@@ -498,7 +498,9 @@ ask_count() {
     n=$(zenity --entry --title="$1" --text="Enter the number of $2 (1-10):") || return 1
 
     # ^[1-9][0-9]*$ = whole number without leading zero, minus or letters.
-    if ! [[ "$n" =~ ^[1-9][0-9]*$ ]] || [ "$n" -gt 10 ]; then
+    # ${#n} = number of digits; checked first so a huge number cannot
+    # break the "-gt" test (bash cannot compare numbers that big).
+    if ! [[ "$n" =~ ^[1-9][0-9]*$ ]] || [ ${#n} -gt 2 ] || [ "$n" -gt 10 ]; then
         zenity --error --title="$1" --text="Number of $2 must be a whole number from 1 to 10."
         return 1
     fi
@@ -598,8 +600,57 @@ memory_allocation() {
     done
 }
 
+# ---------------------------------------------------------------------
+# Module 6: Process Synchronization
+# Runs algorithms/sync_counter.py, which shows a race condition
+# (without lock) and its fix (with multiprocessing.Lock).
+# ---------------------------------------------------------------------
 process_sync() {
-    zenity --info --title="Process Synchronization" --text="Coming soon"
+    local result n_proc n_inc out_file="output/sync_result.txt" rc
+
+    # One form with two fields. Values come back separated by "|".
+    result=$(zenity --forms --title="Process Synchronization" \
+        --text="Shared counter demo (race condition and Lock)\nSuggested: 4 processes, 50000 increments" \
+        --separator="|" \
+        --add-entry="Number of processes (1-10)" \
+        --add-entry="Increments per process (1-100000)") || return   # Cancel
+
+    # Split "4|50000" into the two variables.
+    IFS='|' read -r n_proc n_inc <<< "$result"
+
+    if ! [[ "$n_proc" =~ ^[1-9][0-9]*$ ]] || [ ${#n_proc} -gt 2 ] || [ "$n_proc" -gt 10 ]; then
+        zenity --error --title="Process Synchronization" \
+            --text="Number of processes must be a whole number from 1 to 10."
+        return
+    fi
+    # ${#n_inc} = number of digits; more than 6 digits is surely too big.
+    if ! [[ "$n_inc" =~ ^[1-9][0-9]*$ ]] || [ ${#n_inc} -gt 6 ] || [ "$n_inc" -gt 100000 ]; then
+        zenity --error --title="Process Synchronization" \
+            --text="Increments per process must be a whole number from 1 to 100000."
+        return
+    fi
+
+    # Run Python while a pulsating progress window is shown.
+    # The group { ... } writes nothing to the pipe while Python runs,
+    # then "echo 100" tells zenity we are done and --auto-close closes it.
+    # The exit code of Python is saved in a small file, because the
+    # group runs in a pipeline (a sub-shell) and cannot set our variables.
+    {
+        python3 algorithms/sync_counter.py "$n_proc" "$n_inc" > "$out_file" 2>&1
+        echo $? > output/sync_status.txt
+        echo 100
+    } | zenity --progress --pulsate --auto-close --no-cancel \
+        --title="Process Synchronization" --text="Running, please wait..."
+
+    rc=$(cat output/sync_status.txt 2>/dev/null)
+    rm -f output/sync_status.txt
+
+    if [ "$rc" = "0" ]; then
+        zenity --text-info --title="Process Synchronization Result" \
+            --filename="$out_file" --font="Monospace 10" --width=650 --height=600
+    else
+        zenity --error --title="Process Synchronization" --text="$(cat "$out_file")"
+    fi
 }
 
 system_info() {
