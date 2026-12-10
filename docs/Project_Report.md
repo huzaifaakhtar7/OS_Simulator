@@ -488,32 +488,73 @@ luck (for example with one process), but it is never guaranteed.
 
 ## 12. Screenshots of the GUI
 
-> Add each image to `docs/screenshots/` with the exact file name below.
+Real screenshots of the running application (Ubuntu, GNOME).
 
-| # | Screen | File name |
-|---|---|---|
-| 1 | Boot splash screen | `docs/screenshots/01-splash.png` |
-| 2 | Main menu with status line | `docs/screenshots/02-main-menu.png` |
-| 3 | File Management | `docs/screenshots/03-file-management.png` |
-| 4 | Process Management | `docs/screenshots/04-process-management.png` |
-| 11 | System Information | `docs/screenshots/11-system-info.png` |
-| 12 | Memory and Disk Information | `docs/screenshots/12-memory-disk.png` |
-| 13 | Command Execution | `docs/screenshots/13-command-execution.png` |
-| 14 | Activity Log | `docs/screenshots/14-activity-log.png` |
-| 15 | Exit / shutdown | `docs/screenshots/15-exit.png` |
+**Figure 1: Boot splash screen**
+
+![Boot splash screen](screenshots/01-splash.png)
+
+**Figure 2: Main menu with status line**
+
+![Main menu with status line](screenshots/02-main-menu.png)
+
+**Figure 3: File Management**
+
+![File Management](screenshots/03-file-management.png)
+
+**Figure 4: Process Management**
+
+![Process Management](screenshots/04-process-management.png)
+
+**Figure 5: System Information**
+
+![System Information](screenshots/11-system-info.png)
+
+**Figure 6: Memory and Disk Information**
+
+![Memory and Disk Information](screenshots/12-memory-disk.png)
+
+**Figure 7: Command Execution**
+
+![Command Execution](screenshots/13-command-execution.png)
+
+**Figure 8: Activity Log**
+
+![Activity Log](screenshots/14-activity-log.png)
+
+**Figure 9: Exit / shutdown**
+
+![Exit / shutdown](screenshots/15-exit.png)
 
 ---
 
 ## 13. Screenshots of Algorithm Outputs
 
-| # | Output | File name |
-|---|---|---|
-| 5 | FCFS result with Gantt chart | `docs/screenshots/05-fcfs-result.png` |
-| 6 | Round Robin result | `docs/screenshots/06-round-robin-result.png` |
-| 7 | Compare All (CPU scheduling) | `docs/screenshots/07-compare-scheduling.png` |
-| 8 | Memory allocation result | `docs/screenshots/08-memory-allocation.png` |
-| 9 | Compare All (memory) | `docs/screenshots/09-compare-memory.png` |
-| 10 | Shared counter: race condition vs Lock | `docs/screenshots/10-sync-counter.png` |
+These windows show the lab manual Example Data.
+
+**Figure 10: FCFS result with Gantt chart**
+
+![FCFS result with Gantt chart](screenshots/05-fcfs-result.png)
+
+**Figure 11: Round Robin result**
+
+![Round Robin result](screenshots/06-round-robin-result.png)
+
+**Figure 12: Compare All (CPU scheduling)**
+
+![Compare All (CPU scheduling)](screenshots/07-compare-scheduling.png)
+
+**Figure 13: Memory allocation result**
+
+![Memory allocation result](screenshots/08-memory-allocation.png)
+
+**Figure 14: Compare All (memory)**
+
+![Compare All (memory)](screenshots/09-compare-memory.png)
+
+**Figure 15: Shared counter: race condition vs Lock**
+
+![Shared counter: race condition vs Lock](screenshots/10-sync-counter.png)
 
 ---
 

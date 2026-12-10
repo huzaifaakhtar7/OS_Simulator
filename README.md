@@ -524,30 +524,30 @@ python3 algorithms/sync_counter.py 4 50000
 <a id="screenshots"></a>
 ## 📸 Screenshots
 
-> **How to add a screenshot:** add the image to `docs/screenshots/` with this
-> exact name and replace the placeholder with `![name](docs/screenshots/name.png)`,
-> for example `![02-main-menu](docs/screenshots/02-main-menu.png)`.
->
-> To take a screenshot in Ubuntu, press the **Print Screen** key, or run
-> `gnome-screenshot -w` to capture the active window.
+Real screenshots of the running app (Ubuntu, GNOME). The algorithm windows
+show the lab manual **Example Data**.
 
-| # | Screen | File name | Screenshot |
-|---|---|---|---|
-| 1 | Boot splash screen | `01-splash.png` | 📷 coming soon |
-| 2 | Main menu with status line | `02-main-menu.png` | 📷 coming soon |
-| 3 | File Management | `03-file-management.png` | 📷 coming soon |
-| 4 | Process Management | `04-process-management.png` | 📷 coming soon |
-| 5 | FCFS result with Gantt chart | `05-fcfs-result.png` | 📷 coming soon |
-| 6 | Round Robin result | `06-round-robin-result.png` | 📷 coming soon |
-| 7 | Compare All (CPU scheduling) | `07-compare-scheduling.png` | 📷 coming soon |
-| 8 | Memory allocation result | `08-memory-allocation.png` | 📷 coming soon |
-| 9 | Compare All (memory) | `09-compare-memory.png` | 📷 coming soon |
-| 10 | Shared counter: race condition vs Lock | `10-sync-counter.png` | 📷 coming soon |
-| 11 | System Information | `11-system-info.png` | 📷 coming soon |
-| 12 | Memory and Disk Information | `12-memory-disk.png` | 📷 coming soon |
-| 13 | Command Execution | `13-command-execution.png` | 📷 coming soon |
-| 14 | Activity Log | `14-activity-log.png` | 📷 coming soon |
-| 15 | Exit / shutdown | `15-exit.png` | 📷 coming soon |
+> To update a screenshot, save the new image in `docs/screenshots/` with the
+> same file name. To take one in Ubuntu, press the **Print Screen** key, or
+> run `gnome-screenshot -w` to capture the active window.
+
+| # | Screen | Screenshot |
+|---|---|---|
+| 1 | Boot splash screen | ![01-splash](docs/screenshots/01-splash.png) |
+| 2 | Main menu with status line | ![02-main-menu](docs/screenshots/02-main-menu.png) |
+| 3 | File Management | ![03-file-management](docs/screenshots/03-file-management.png) |
+| 4 | Process Management | ![04-process-management](docs/screenshots/04-process-management.png) |
+| 5 | FCFS result with Gantt chart | ![05-fcfs-result](docs/screenshots/05-fcfs-result.png) |
+| 6 | Round Robin result | ![06-round-robin-result](docs/screenshots/06-round-robin-result.png) |
+| 7 | Compare All (CPU scheduling) | ![07-compare-scheduling](docs/screenshots/07-compare-scheduling.png) |
+| 8 | Memory allocation result | ![08-memory-allocation](docs/screenshots/08-memory-allocation.png) |
+| 9 | Compare All (memory) | ![09-compare-memory](docs/screenshots/09-compare-memory.png) |
+| 10 | Shared counter: race condition vs Lock | ![10-sync-counter](docs/screenshots/10-sync-counter.png) |
+| 11 | System Information | ![11-system-info](docs/screenshots/11-system-info.png) |
+| 12 | Memory and Disk Information | ![12-memory-disk](docs/screenshots/12-memory-disk.png) |
+| 13 | Command Execution | ![13-command-execution](docs/screenshots/13-command-execution.png) |
+| 14 | Activity Log | ![14-activity-log](docs/screenshots/14-activity-log.png) |
+| 15 | Exit / shutdown | ![15-exit](docs/screenshots/15-exit.png) |
 
 ---
 

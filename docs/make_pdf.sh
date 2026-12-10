@@ -129,6 +129,15 @@ def show_screenshot(match):
 
 body_html = re.sub(r"<code>(docs/screenshots/[\w.-]+\.png)</code>", show_screenshot, body_html)
 
+# Images written as ![..](screenshots/x.png) are relative to docs/, but the
+# PDF is built from the project folder, so add "docs/" and the "shot" style.
+body_html = body_html.replace('src="screenshots/', 'class="shot" src="docs/screenshots/')
+
+# "**Figure n: ...**" followed by an image becomes one <figure>, so the
+# caption and the image always stay together on the same page.
+body_html = re.sub(r"<p><strong>(Figure [^<]+)</strong></p>\s*<p>(<img [^>]+>)</p>",
+                   r"<figure>\2<figcaption>\1</figcaption></figure>", body_html)
+
 
 def fit_code_block(match):
     """
@@ -198,6 +207,9 @@ tr:nth-child(even) td { background: #f3f6fa; }
 tr    { break-inside: avoid; }
 
 img.shot { max-width: 100%; max-height: 9cm; border: 1px solid #ccc; }
+figure   { margin: 12pt 0; text-align: center; break-inside: avoid; }
+figcaption { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; font-weight: bold;
+             color: #1a3d6d; margin-top: 4pt; }
 .missing { color: #999; font-style: italic; font-family: "DejaVu Sans", sans-serif; }
 
 /* Title page */

@@ -584,9 +584,9 @@ process_management() {
             2 "🔍 Search Process" \
             3 "🆔 View Process ID" \
             4 "📊 CPU and Memory Usage" \
-            7 "🔥 Top 5 CPU-hungry Processes" \
-            5 "⛔ Terminate Process" \
-            6 "🔙 Back to Main Menu" \
+            5 "🔥 Top 5 CPU-hungry Processes" \
+            6 "⛔ Terminate Process" \
+            7 "🔙 Back to Main Menu" \
             --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
@@ -600,9 +600,9 @@ process_management() {
             2) pm_search ;;
             3) pm_view_pid ;;
             4) pm_usage ;;
-            5) pm_terminate ;;
-            6) return ;;
-            7) pm_top5 ;;
+            5) pm_top5 ;;
+            6) pm_terminate ;;
+            7) return ;;
             *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
