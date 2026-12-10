@@ -17,9 +17,10 @@
 # Zenity exit codes: 0 = OK/Yes, 1 = Cancel/No, -1 = error,
 #                    and the window close button (X) also returns non-zero.
 #
-# --no-markup is used on info/error/question dialogs: it shows the text
-# exactly as written, so names with "&" or "<" (e.g. "a&b.txt") do not
-# break the message. "\n" still makes a new line.
+# Look and feel: all messages go through the helper functions
+# msg_success / msg_error / msg_info / ask_confirm (see "Look and feel"
+# below). They add colors and emojis with Pango markup and escape the
+# text, so names with "&" or "<" (e.g. "a&b.txt") are shown safely.
 # =====================================================================
 
 # ---------------------------------------------------------------------
@@ -29,6 +30,68 @@
 # even if the script is started from some other folder.
 # ---------------------------------------------------------------------
 cd "$(dirname "$0")" || exit 1
+
+# ---------------------------------------------------------------------
+# Look and feel (only Zenity + Pango markup)
+# Pango markup = small HTML-like tags inside --text:
+#   <b>bold</b>   <big>bigger</big>   <span foreground='#c62828'>red</span>
+# ---------------------------------------------------------------------
+APP_ICON="computer"          # icon name from the system icon theme
+
+# Same window sizes everywhere, so all windows look alike.
+MSG_W=460                    # info / error / question / progress
+FORM_W=460                   # entry and forms dialogs
+MENU_W=680; MENU_H=520       # all menus and pick lists
+TEXT_W=950; TEXT_H=580       # all text-info (output) windows
+
+# Colors used in messages.
+C_GREEN="#2e7d32"; C_RED="#c62828"; C_ORANGE="#ef6c00"; C_BLUE="#1565c0"
+
+# escape_markup TEXT
+# Replaces & < > with &amp; &lt; &gt; so user text (file or process
+# names) cannot break the markup. The replacement is in quotes because
+# in new bash versions an unquoted "&" means "the matched text".
+escape_markup() {
+    local s="$1"
+    s="${s//&/"&amp;"}"
+    s="${s//</"&lt;"}"
+    s="${s//>/"&gt;"}"
+    printf '%s' "$s"
+}
+
+# notify TEXT
+# Small desktop pop-up. Runs in the background with a 5 second limit,
+# and all output is hidden, so if notifications do not work on this
+# system nothing happens (it is skipped silently).
+notify() {
+    ( timeout 5 zenity --notification --icon="$APP_ICON" --text="$1" > /dev/null 2>&1 & )
+}
+
+# msg_success TITLE TEXT  -> green ✅ message + notification pop-up
+msg_success() {
+    zenity --info --title="$1" --icon="emblem-default" --width="$MSG_W" \
+        --text="<span foreground='$C_GREEN'><big><b>✅ Success</b></big></span>\n\n$(escape_markup "$2")"
+    notify "✅ $2"
+}
+
+# msg_error TITLE TEXT  -> red ❌ message
+msg_error() {
+    zenity --error --title="$1" --icon="dialog-error" --width="$MSG_W" \
+        --text="<span foreground='$C_RED'><big><b>❌ Error</b></big></span>\n\n$(escape_markup "$2")"
+}
+
+# msg_info TITLE TEXT  -> blue ℹ️ message (neither success nor error)
+msg_info() {
+    zenity --info --title="$1" --icon="dialog-information" --width="$MSG_W" \
+        --text="<span foreground='$C_BLUE'><big><b>ℹ️ Information</b></big></span>\n\n$(escape_markup "$2")"
+}
+
+# ask_confirm TITLE TEXT  -> orange ⚠️ Yes/No question
+# Returns 0 for Yes and 1 for No (or window closed), like zenity --question.
+ask_confirm() {
+    zenity --question --title="$1" --icon="dialog-warning" --width="$MSG_W" \
+        --text="<span foreground='$C_ORANGE'><big><b>⚠️ Please Confirm</b></big></span>\n\n$(escape_markup "$2")"
+}
 
 # ---------------------------------------------------------------------
 # Step 2: Check that the required programs are installed.
@@ -41,8 +104,8 @@ if ! command -v zenity > /dev/null 2>&1; then
 fi
 
 if ! command -v python3 > /dev/null 2>&1; then
-    zenity --error --no-markup --title="Missing Program" \
-        --text="python3 is not installed.\nInstall it with: sudo apt install python3"
+    msg_error "Missing Program" \
+        "python3 is not installed.\nInstall it with: sudo apt install python3"
     exit 1
 fi
 
@@ -67,27 +130,27 @@ validate_name() {
     local name="$1"
 
     if [ -z "$name" ]; then
-        zenity --error --no-markup --title="Invalid Name" --text="Name cannot be empty."
+        msg_error "Invalid Name" "Name cannot be empty."
         return 1
     fi
     # "/" would let the user point to another folder.
     if [[ "$name" == */* ]]; then
-        zenity --error --no-markup --title="Invalid Name" --text="Name must not contain \"/\"."
+        msg_error "Invalid Name" "Name must not contain \"/\"."
         return 1
     fi
     # ".." means "parent folder" - not allowed (stay inside workspace).
     if [[ "$name" == *..* ]]; then
-        zenity --error --no-markup --title="Invalid Name" --text="Name must not contain \"..\"."
+        msg_error "Invalid Name" "Name must not contain \"..\"."
         return 1
     fi
     # A name starting with "-" looks like a command option (e.g. -rf).
     if [[ "$name" == -* ]]; then
-        zenity --error --no-markup --title="Invalid Name" --text="Name must not start with \"-\"."
+        msg_error "Invalid Name" "Name must not start with \"-\"."
         return 1
     fi
     # "|" is used by Zenity to separate values, so we do not allow it.
     if [[ "$name" == *"|"* ]]; then
-        zenity --error --no-markup --title="Invalid Name" --text="Name must not contain \"|\"."
+        msg_error "Invalid Name" "Name must not contain \"|\"."
         return 1
     fi
     return 0
@@ -104,7 +167,7 @@ name_exists() {
 # Returns 1 if the user pressed Cancel or the name is invalid.
 ask_name() {
     local name
-    name=$(zenity --entry --title="$1" --text="$2") || return 1   # Cancel
+    name=$(zenity --entry --width="$FORM_W" --title="$1" --text="$2") || return 1   # Cancel
     validate_name "$name" || return 1
     echo "$name"
 }
@@ -125,18 +188,18 @@ pick_item() {
 
     if [ ${#items[@]} -eq 0 ]; then
         if [ "$type" = "f" ]; then
-            zenity --error --no-markup --title="$title" --text="No files found in workspace."
+            msg_error "$title" "No files found in workspace."
         else
-            zenity --error --no-markup --title="$title" --text="No directories found in workspace."
+            msg_error "$title" "No directories found in workspace."
         fi
         return 1
     fi
 
     choice=$(zenity --list --title="$title" --text="Select one:" \
-        --column="Name" "${items[@]}" --width=400 --height=400) || return 1  # Cancel
+        --column="Name" "${items[@]}" --width="$MENU_W" --height="$MENU_H") || return 1  # Cancel
 
     if [ -z "$choice" ]; then
-        zenity --error --no-markup --title="$title" --text="Please select an item from the list."
+        msg_error "$title" "Please select an item from the list."
         return 1
     fi
     # Some Zenity versions return "name|name" on double-click.
@@ -149,13 +212,13 @@ fm_create_file() {
     name=$(ask_name "Create File" "Enter the new file name:") || return
 
     if name_exists "$name"; then
-        zenity --error --no-markup --title="Create File" --text="\"$name\" already exists."
+        msg_error "Create File" "\"$name\" already exists."
         return
     fi
     if touch "$WORKSPACE/$name"; then
-        zenity --info --no-markup --title="Create File" --text="File \"$name\" created successfully."
+        msg_success "Create File" "File \"$name\" created successfully."
     else
-        zenity --error --no-markup --title="Create File" --text="Could not create file \"$name\"."
+        msg_error "Create File" "Could not create file \"$name\"."
     fi
 }
 
@@ -164,11 +227,11 @@ fm_display_files() {
     # ls -A lists everything (also hidden files) except . and ..
     # -I .gitkeep ignores the empty placeholder file that git needs.
     if [ -z "$(ls -A -I .gitkeep "$WORKSPACE")" ]; then
-        zenity --info --no-markup --title="Display Files" --text="workspace is empty"
+        msg_info "Display Files" "workspace is empty"
         return
     fi
-    ls -lA -I .gitkeep "$WORKSPACE" | zenity --text-info --title="Files in workspace" \
-        --font="Monospace 10" --width=650 --height=400
+    ls -lA -I .gitkeep "$WORKSPACE" | zenity --text-info --title="📂 Files in workspace" \
+        --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
 }
 
 # ----- 3. Read File (cat) -----
@@ -177,11 +240,11 @@ fm_read_file() {
     name=$(pick_item f "Read File") || return
 
     if [ ! -s "$WORKSPACE/$name" ]; then      # -s = file has some content
-        zenity --info --no-markup --title="Read File" --text="File \"$name\" is empty."
+        msg_info "Read File" "File \"$name\" is empty."
         return
     fi
-    cat "$WORKSPACE/$name" | zenity --text-info --title="Content of $name" \
-        --width=650 --height=450
+    cat "$WORKSPACE/$name" | zenity --text-info --title="📄 Content of $name" \
+        --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
 }
 
 # ----- 4. Rename File (mv) -----
@@ -191,13 +254,13 @@ fm_rename_file() {
     new=$(ask_name "Rename File" "Enter the new name for \"$old\":") || return
 
     if name_exists "$new"; then
-        zenity --error --no-markup --title="Rename File" --text="\"$new\" already exists."
+        msg_error "Rename File" "\"$new\" already exists."
         return
     fi
     if mv "$WORKSPACE/$old" "$WORKSPACE/$new"; then
-        zenity --info --no-markup --title="Rename File" --text="\"$old\" renamed to \"$new\" successfully."
+        msg_success "Rename File" "\"$old\" renamed to \"$new\" successfully."
     else
-        zenity --error --no-markup --title="Rename File" --text="Could not rename \"$old\"."
+        msg_error "Rename File" "Could not rename \"$old\"."
     fi
 }
 
@@ -208,13 +271,13 @@ fm_copy_file() {
     dest=$(ask_name "Copy File" "Enter the name for the copy of \"$src\":") || return
 
     if name_exists "$dest"; then
-        zenity --error --no-markup --title="Copy File" --text="\"$dest\" already exists."
+        msg_error "Copy File" "\"$dest\" already exists."
         return
     fi
     if cp "$WORKSPACE/$src" "$WORKSPACE/$dest"; then
-        zenity --info --no-markup --title="Copy File" --text="\"$src\" copied to \"$dest\" successfully."
+        msg_success "Copy File" "\"$src\" copied to \"$dest\" successfully."
     else
-        zenity --error --no-markup --title="Copy File" --text="Could not copy \"$src\"."
+        msg_error "Copy File" "Could not copy \"$src\"."
     fi
 }
 
@@ -224,13 +287,13 @@ fm_delete_file() {
     name=$(pick_item f "Delete File") || return
 
     # No / Cancel -> return without deleting.
-    zenity --question --no-markup --title="Delete File" \
-        --text="Are you sure you want to delete $name?" || return
+    ask_confirm "Delete File" \
+        "Are you sure you want to delete $name?" || return
 
     if rm "$WORKSPACE/$name"; then
-        zenity --info --no-markup --title="Delete File" --text="File \"$name\" deleted successfully."
+        msg_success "Delete File" "File \"$name\" deleted successfully."
     else
-        zenity --error --no-markup --title="Delete File" --text="Could not delete \"$name\"."
+        msg_error "Delete File" "Could not delete \"$name\"."
     fi
 }
 
@@ -240,13 +303,13 @@ fm_create_dir() {
     name=$(ask_name "Create Directory" "Enter the new directory name:") || return
 
     if name_exists "$name"; then
-        zenity --error --no-markup --title="Create Directory" --text="\"$name\" already exists."
+        msg_error "Create Directory" "\"$name\" already exists."
         return
     fi
     if mkdir "$WORKSPACE/$name"; then
-        zenity --info --no-markup --title="Create Directory" --text="Directory \"$name\" created successfully."
+        msg_success "Create Directory" "Directory \"$name\" created successfully."
     else
-        zenity --error --no-markup --title="Create Directory" --text="Could not create directory \"$name\"."
+        msg_error "Create Directory" "Could not create directory \"$name\"."
     fi
 }
 
@@ -257,18 +320,18 @@ fm_delete_dir() {
 
     # rmdir only removes EMPTY folders, so check first and explain clearly.
     if [ -n "$(ls -A "$WORKSPACE/$name")" ]; then
-        zenity --error --no-markup --title="Delete Directory" \
-            --text="Directory \"$name\" is not empty.\nDelete the files inside it first."
+        msg_error "Delete Directory" \
+            "Directory \"$name\" is not empty.\nDelete the files inside it first."
         return
     fi
 
-    zenity --question --no-markup --title="Delete Directory" \
-        --text="Are you sure you want to delete $name?" || return
+    ask_confirm "Delete Directory" \
+        "Are you sure you want to delete $name?" || return
 
     if rmdir "$WORKSPACE/$name"; then
-        zenity --info --no-markup --title="Delete Directory" --text="Directory \"$name\" deleted successfully."
+        msg_success "Delete Directory" "Directory \"$name\" deleted successfully."
     else
-        zenity --error --no-markup --title="Delete Directory" --text="Could not delete directory \"$name\"."
+        msg_error "Delete Directory" "Could not delete directory \"$name\"."
     fi
 }
 
@@ -278,22 +341,22 @@ file_management() {
     local choice
     while true; do
         choice=$(zenity --list \
-            --title="File Management" \
+            --title="📁 File Management" \
             --text="Workspace folder: $WORKSPACE/\nSelect an operation:" \
             --column="No." --column="Operation" \
-            1 "Create File" \
-            2 "Display Files" \
-            3 "Read File" \
-            4 "Rename File" \
-            5 "Copy File" \
-            6 "Delete File" \
-            7 "Create Directory" \
-            8 "Delete Directory" \
-            9 "Back to Main Menu" \
-            --width=500 --height=500) || return   # Cancel -> back to main menu
+            1 "📄 Create File" \
+            2 "📂 Display Files" \
+            3 "📖 Read File" \
+            4 "✏️ Rename File" \
+            5 "📋 Copy File" \
+            6 "🗑️ Delete File" \
+            7 "📁 Create Directory" \
+            8 "🗂️ Delete Directory" \
+            9 "🔙 Back to Main Menu" \
+            --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
-            zenity --error --no-markup --title="No Selection" --text="Please select an option from the list."
+            msg_error "No Selection" "Please select an option from the list."
             continue
         fi
         choice="${choice%%|*}"
@@ -308,7 +371,7 @@ file_management() {
             7) fm_create_dir ;;
             8) fm_delete_dir ;;
             9) return ;;
-            *) zenity --error --no-markup --title="Invalid Option" --text="Invalid option selected." ;;
+            *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
 }
@@ -324,22 +387,22 @@ file_management() {
 # Monospace font keeps the columns of ps/top straight.
 show_text() {
     zenity --text-info --title="$1" --font="Monospace 10" \
-        --width=1000 --height=550
+        --width="$TEXT_W" --height="$TEXT_H"
 }
 
 # ask_process_name TITLE
 # Asks a process name and prints it. Returns 1 on Cancel or bad input.
 ask_process_name() {
     local name
-    name=$(zenity --entry --title="$1" --text="Enter the process name (e.g. bash, firefox):") || return 1
+    name=$(zenity --entry --width="$FORM_W" --title="$1" --text="Enter the process name (e.g. bash, firefox):") || return 1
 
     if [ -z "$name" ]; then
-        zenity --error --no-markup --title="$1" --text="Process name cannot be empty."
+        msg_error "$1" "Process name cannot be empty."
         return 1
     fi
     # A name starting with "-" would look like a pgrep option.
     if [[ "$name" == -* ]]; then
-        zenity --error --no-markup --title="$1" --text="Process name must not start with \"-\"."
+        msg_error "$1" "Process name must not start with \"-\"."
         return 1
     fi
     echo "$name"
@@ -358,7 +421,7 @@ pm_search() {
     # pgrep -a prints "PID full-command". "--" ends the options.
     result=$(pgrep -a -- "$name")
     if [ -z "$result" ]; then
-        zenity --info --no-markup --title="Search Process" --text="No process found matching \"$name\"."
+        msg_info "Search Process" "No process found matching \"$name\"."
         return
     fi
     # Add a small header and show the result.
@@ -374,11 +437,11 @@ pm_view_pid() {
     # pgrep without options prints only the PIDs, one per line.
     pids=$(pgrep -- "$name")
     if [ -z "$pids" ]; then
-        zenity --info --no-markup --title="View Process ID" --text="No process found with name \"$name\"."
+        msg_info "View Process ID" "No process found with name \"$name\"."
         return
     fi
-    zenity --info --no-markup --title="View Process ID" \
-        --text="PID(s) of \"$name\":\n\n$pids"
+    msg_info "View Process ID" \
+        "PID(s) of \"$name\":\n\n$pids"
 }
 
 # ----- 4. CPU and Memory Usage (ps sorted / top snapshot) -----
@@ -388,40 +451,40 @@ pm_usage() {
         --column="No." --column="View" \
         1 "Top 20 processes by CPU usage (ps)" \
         2 "Snapshot of top command (top)" \
-        --width=450 --height=250) || return   # Cancel
+        --width="$MENU_W" --height="$MENU_H") || return   # Cancel
 
     case "${choice%%|*}" in
         1) ps -eo pid,user,%cpu,%mem,comm --sort=-%cpu | head -n 20 \
                | show_text "Top Processes by CPU Usage" ;;
         # -b = batch mode (plain text), -n 1 = only one update.
         2) top -b -n 1 | head -n 25 | show_text "top Snapshot" ;;
-        *) zenity --error --no-markup --title="No Selection" --text="Please select an option from the list." ;;
+        *) msg_error "No Selection" "Please select an option from the list." ;;
     esac
 }
 
 # ----- 5. Terminate Process (kill = SIGTERM) -----
 pm_terminate() {
     local pid owner pname me
-    pid=$(zenity --entry --title="Terminate Process" --text="Enter the PID to terminate:") || return
+    pid=$(zenity --entry --width="$FORM_W" --title="Terminate Process" --text="Enter the PID to terminate:") || return
 
     # Check 1: positive whole number (no 0, no minus, no letters).
     if ! [[ "$pid" =~ ^[1-9][0-9]*$ ]]; then
-        zenity --error --no-markup --title="Terminate Process" --text="PID must be a positive number."
+        msg_error "Terminate Process" "PID must be a positive number."
         return
     fi
     # Check 2: PID 1 is init/systemd - the most important process.
     if [ "$pid" -eq 1 ]; then
-        zenity --error --no-markup --title="Terminate Process" --text="PID 1 is the init process. It cannot be terminated."
+        msg_error "Terminate Process" "PID 1 is the init process. It cannot be terminated."
         return
     fi
     # Check 3: not this simulator ($$) and not its parent ($PPID, the terminal shell).
     if [ "$pid" -eq $$ ] || [ "$pid" -eq "$PPID" ]; then
-        zenity --error --no-markup --title="Terminate Process" --text="You cannot terminate the OS Simulator itself."
+        msg_error "Terminate Process" "You cannot terminate the OS Simulator itself."
         return
     fi
     # Check 4: process must exist. ps -p returns non-zero if it does not.
     if ! ps -p "$pid" > /dev/null 2>&1; then
-        zenity --error --no-markup --title="Terminate Process" --text="No process exists with PID $pid."
+        msg_error "Terminate Process" "No process exists with PID $pid."
         return
     fi
 
@@ -433,8 +496,8 @@ pm_terminate() {
 
     # Check 5: only the current user's own processes.
     if [ "$owner" != "$me" ]; then
-        zenity --error --no-markup --title="Terminate Process" \
-            --text="Process $pid ($pname) belongs to user \"$owner\".\nYou can only terminate your own processes."
+        msg_error "Terminate Process" \
+            "Process $pid ($pname) belongs to user \"$owner\".\nYou can only terminate your own processes."
         return
     fi
     # Check 6: essential desktop/system processes are protected.
@@ -442,21 +505,21 @@ pm_terminate() {
     case "$pname" in
         systemd*|gnome-shell|gnome-session*|Xorg|Xwayland|dbus-daemon|dbus-broker*|\
         pulseaudio|pipewire*|wireplumber|sshd|login)
-            zenity --error --no-markup --title="Terminate Process" \
-                --text="\"$pname\" is an essential system process.\nIt cannot be terminated."
+            msg_error "Terminate Process" \
+                "\"$pname\" is an essential system process.\nIt cannot be terminated."
             return ;;
     esac
 
     # Confirmation. No / Cancel -> nothing is killed.
-    zenity --question --no-markup --title="Terminate Process" \
-        --text="Are you sure you want to terminate $pname (PID $pid)?" || return
+    ask_confirm "Terminate Process" \
+        "Are you sure you want to terminate $pname (PID $pid)?" || return
 
     # kill without options sends SIGTERM (polite "please stop").
     if kill "$pid" 2>/dev/null; then
-        zenity --info --no-markup --title="Terminate Process" \
-            --text="Process $pname (PID $pid) terminated successfully (SIGTERM sent)."
+        msg_success "Terminate Process" \
+            "Process $pname (PID $pid) terminated successfully (SIGTERM sent)."
     else
-        zenity --error --no-markup --title="Terminate Process" --text="Could not terminate process $pid."
+        msg_error "Terminate Process" "Could not terminate process $pid."
     fi
 }
 
@@ -466,19 +529,19 @@ process_management() {
     local choice
     while true; do
         choice=$(zenity --list \
-            --title="Process Management" \
+            --title="⚙️ Process Management" \
             --text="Select an operation:" \
             --column="No." --column="Operation" \
-            1 "View All Processes" \
-            2 "Search Process" \
-            3 "View Process ID" \
-            4 "CPU and Memory Usage" \
-            5 "Terminate Process" \
-            6 "Back to Main Menu" \
-            --width=500 --height=400) || return   # Cancel -> back to main menu
+            1 "📋 View All Processes" \
+            2 "🔍 Search Process" \
+            3 "🆔 View Process ID" \
+            4 "📊 CPU and Memory Usage" \
+            5 "⛔ Terminate Process" \
+            6 "🔙 Back to Main Menu" \
+            --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
-            zenity --error --no-markup --title="No Selection" --text="Please select an option from the list."
+            msg_error "No Selection" "Please select an option from the list."
             continue
         fi
         choice="${choice%%|*}"
@@ -490,7 +553,7 @@ process_management() {
             4) pm_usage ;;
             5) pm_terminate ;;
             6) return ;;
-            *) zenity --error --no-markup --title="Invalid Option" --text="Invalid option selected." ;;
+            *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
 }
@@ -510,9 +573,9 @@ run_cpu_algorithm() {
 
     # Round Robin needs the time quantum first (it is the first argument).
     if [ "$file" = "round_robin" ]; then
-        quantum=$(zenity --entry --title="$name" --text="Enter the Time Quantum (1-999):") || return
+        quantum=$(zenity --entry --width="$FORM_W" --title="$name" --text="Enter the Time Quantum (1-999):") || return
         if ! [[ "$quantum" =~ ^[1-9][0-9]{0,2}$ ]]; then
-            zenity --error --no-markup --title="$name" --text="Time quantum must be a whole number from 1 to 999."
+            msg_error "$name" "Time quantum must be a whole number from 1 to 999."
             return
         fi
         args+=("$quantum")
@@ -525,12 +588,12 @@ run_cpu_algorithm() {
     # One form per process: Arrival Time, Burst Time (and Priority).
     for ((i = 1; i <= n; i++)); do
         if [ "$file" = "priority" ]; then
-            result=$(zenity --forms --title="Process P$i" --separator="|" \
+            result=$(zenity --forms --width="$FORM_W" --title="Process P$i" --separator="|" \
                 --text="Enter the details of process P$i\n(lower priority number = higher priority)" \
                 --add-entry="Arrival Time" --add-entry="Burst Time" \
                 --add-entry="Priority") || return
         else
-            result=$(zenity --forms --title="Process P$i" --separator="|" \
+            result=$(zenity --forms --width="$FORM_W" --title="Process P$i" --separator="|" \
                 --text="Enter the details of process P$i" \
                 --add-entry="Arrival Time" --add-entry="Burst Time") || return
         fi
@@ -540,19 +603,19 @@ run_cpu_algorithm() {
 
         # AT: 0 or more. ^[0-9]{1,3}$ = 1 to 3 digits, nothing else.
         if ! [[ "$at" =~ ^[0-9]{1,3}$ ]]; then
-            zenity --error --no-markup --title="Process P$i" --text="Arrival Time of P$i must be a whole number from 0 to 999."
+            msg_error "Process P$i" "Arrival Time of P$i must be a whole number from 0 to 999."
             return
         fi
         # BT: 1 or more (first digit cannot be 0).
         if ! [[ "$bt" =~ ^[1-9][0-9]{0,2}$ ]]; then
-            zenity --error --no-markup --title="Process P$i" --text="Burst Time of P$i must be a whole number from 1 to 999."
+            msg_error "Process P$i" "Burst Time of P$i must be a whole number from 1 to 999."
             return
         fi
         args+=("$at" "$bt")
 
         if [ "$file" = "priority" ]; then
             if ! [[ "$pr" =~ ^[0-9]{1,3}$ ]]; then
-                zenity --error --no-markup --title="Process P$i" --text="Priority of P$i must be a whole number from 0 to 999."
+                msg_error "Process P$i" "Priority of P$i must be a whole number from 0 to 999."
                 return
             fi
             args+=("$pr")
@@ -564,10 +627,10 @@ run_cpu_algorithm() {
     # Run Python directly with the argument list (no eval / bash -c).
     if python3 "algorithms/$file.py" "${args[@]}" > "$out_file" 2>&1; then
         zenity --text-info --title="$name Result" --filename="$out_file" \
-            --font="Monospace 10" --width=800 --height=550
+            --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
     else
         # exit code 1 -> the file contains the "Error: ..." message
-        zenity --error --no-markup --title="$name Error" --text="$(cat "$out_file")"
+        msg_error "$name Error" "$(cat "$out_file")"
     fi
 }
 
@@ -577,18 +640,18 @@ cpu_scheduling() {
     local choice
     while true; do
         choice=$(zenity --list \
-            --title="CPU Scheduling Algorithms" \
+            --title="🖥️ CPU Scheduling Algorithms" \
             --text="Select an algorithm:" \
             --column="No." --column="Algorithm" \
-            1 "FCFS (First Come First Serve)" \
-            2 "SJF (Shortest Job First, Non-Preemptive)" \
-            3 "Priority Scheduling (Non-Preemptive)" \
-            4 "Round Robin" \
-            5 "Back to Main Menu" \
-            --width=500 --height=370) || return   # Cancel -> back to main menu
+            1 "1️⃣ FCFS (First Come First Serve)" \
+            2 "⏱️ SJF (Shortest Job First, Non-Preemptive)" \
+            3 "⭐ Priority Scheduling (Non-Preemptive)" \
+            4 "🔄 Round Robin" \
+            5 "🔙 Back to Main Menu" \
+            --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
-            zenity --error --no-markup --title="No Selection" --text="Please select an option from the list."
+            msg_error "No Selection" "Please select an option from the list."
             continue
         fi
         choice="${choice%%|*}"
@@ -599,7 +662,7 @@ cpu_scheduling() {
             3) run_cpu_algorithm "Priority Scheduling" priority ;;
             4) run_cpu_algorithm "Round Robin" round_robin ;;
             5) return ;;
-            *) zenity --error --no-markup --title="Invalid Option" --text="Invalid option selected." ;;
+            *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
 }
@@ -614,13 +677,13 @@ cpu_scheduling() {
 # Asks "how many" (1-10) and prints the number. Returns 1 on Cancel/bad input.
 ask_count() {
     local n
-    n=$(zenity --entry --title="$1" --text="Enter the number of $2 (1-10):") || return 1
+    n=$(zenity --entry --width="$FORM_W" --title="$1" --text="Enter the number of $2 (1-10):") || return 1
 
     # ^[1-9][0-9]*$ = whole number without leading zero, minus or letters.
     # ${#n} = number of digits; checked first so a huge number cannot
     # break the "-gt" test (bash cannot compare numbers that big).
     if ! [[ "$n" =~ ^[1-9][0-9]*$ ]] || [ ${#n} -gt 2 ] || [ "$n" -gt 10 ]; then
-        zenity --error --no-markup --title="$1" --text="Number of $2 must be a whole number from 1 to 10."
+        msg_error "$1" "Number of $2 must be a whole number from 1 to 10."
         return 1
     fi
     echo "$n"
@@ -639,20 +702,20 @@ ask_sizes() {
     done
 
     # zenity --forms returns all values in one line, separated by "|".
-    result=$(zenity --forms --title="$title" --text="Enter the $label sizes:" \
+    result=$(zenity --forms --width="$FORM_W" --title="$title" --text="Enter the $label sizes:" \
         --separator="|" "${fields[@]}") || return 1   # Cancel
 
     # Split the line at "|" into the array "sizes".
     IFS='|' read -r -a sizes <<< "$result"
 
     if [ ${#sizes[@]} -ne "$count" ]; then
-        zenity --error --no-markup --title="$title" --text="Please fill in all $count $label sizes."
+        msg_error "$title" "Please fill in all $count $label sizes."
         return 1
     fi
     for v in "${sizes[@]}"; do
         if ! [[ "$v" =~ ^[1-9][0-9]*$ ]]; then
-            zenity --error --no-markup --title="$title" \
-                --text="Invalid $label size: \"$v\"\nSizes must be whole numbers of 1 or more."
+            msg_error "$title" \
+                "Invalid $label size: \"$v\"\nSizes must be whole numbers of 1 or more."
             return 1
         fi
     done
@@ -682,9 +745,9 @@ run_memory_algorithm() {
     # Run Python directly (no eval / bash -c). 2>&1 saves errors too.
     if python3 "algorithms/$file.py" "${args[@]}" > "$out_file" 2>&1; then
         zenity --text-info --title="$name Result" --filename="$out_file" \
-            --font="Monospace 10" --width=700 --height=500
+            --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
     else
-        zenity --error --no-markup --title="$name Error" --text="$(cat "$out_file")"
+        msg_error "$name Error" "$(cat "$out_file")"
     fi
 }
 
@@ -694,17 +757,17 @@ memory_allocation() {
     local choice
     while true; do
         choice=$(zenity --list \
-            --title="Memory Allocation Algorithms" \
+            --title="🧠 Memory Allocation Algorithms" \
             --text="Select an algorithm:" \
             --column="No." --column="Algorithm" \
-            1 "First Fit" \
-            2 "Best Fit" \
-            3 "Worst Fit" \
-            4 "Back to Main Menu" \
-            --width=450 --height=330) || return   # Cancel -> back to main menu
+            1 "🥇 First Fit" \
+            2 "🎯 Best Fit" \
+            3 "📦 Worst Fit" \
+            4 "🔙 Back to Main Menu" \
+            --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
-            zenity --error --no-markup --title="No Selection" --text="Please select an option from the list."
+            msg_error "No Selection" "Please select an option from the list."
             continue
         fi
         choice="${choice%%|*}"
@@ -714,7 +777,7 @@ memory_allocation() {
             2) run_memory_algorithm "Best Fit"  best_fit ;;
             3) run_memory_algorithm "Worst Fit" worst_fit ;;
             4) return ;;
-            *) zenity --error --no-markup --title="Invalid Option" --text="Invalid option selected." ;;
+            *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
 }
@@ -728,7 +791,7 @@ process_sync() {
     local result n_proc n_inc out_file="output/sync_result.txt" rc
 
     # One form with two fields. Values come back separated by "|".
-    result=$(zenity --forms --title="Process Synchronization" \
+    result=$(zenity --forms --width="$FORM_W" --title="Process Synchronization" \
         --text="Shared counter demo (race condition and Lock)\nSuggested: 4 processes, 50000 increments" \
         --separator="|" \
         --add-entry="Number of processes (1-10)" \
@@ -738,14 +801,14 @@ process_sync() {
     IFS='|' read -r n_proc n_inc <<< "$result"
 
     if ! [[ "$n_proc" =~ ^[1-9][0-9]*$ ]] || [ ${#n_proc} -gt 2 ] || [ "$n_proc" -gt 10 ]; then
-        zenity --error --no-markup --title="Process Synchronization" \
-            --text="Number of processes must be a whole number from 1 to 10."
+        msg_error "Process Synchronization" \
+            "Number of processes must be a whole number from 1 to 10."
         return
     fi
     # ${#n_inc} = number of digits; more than 6 digits is surely too big.
     if ! [[ "$n_inc" =~ ^[1-9][0-9]*$ ]] || [ ${#n_inc} -gt 6 ] || [ "$n_inc" -gt 100000 ]; then
-        zenity --error --no-markup --title="Process Synchronization" \
-            --text="Increments per process must be a whole number from 1 to 100000."
+        msg_error "Process Synchronization" \
+            "Increments per process must be a whole number from 1 to 100000."
         return
     fi
 
@@ -758,7 +821,7 @@ process_sync() {
         python3 algorithms/sync_counter.py "$n_proc" "$n_inc" > "$out_file" 2>&1
         echo $? > output/sync_status.txt
         echo 100
-    } | zenity --progress --pulsate --auto-close --no-cancel \
+    } | zenity --progress --pulsate --auto-close --no-cancel --width="$MSG_W" \
         --title="Process Synchronization" --text="Running, please wait..."
 
     rc=$(cat output/sync_status.txt 2>/dev/null)
@@ -766,9 +829,9 @@ process_sync() {
 
     if [ "$rc" = "0" ]; then
         zenity --text-info --title="Process Synchronization Result" \
-            --filename="$out_file" --font="Monospace 10" --width=650 --height=600
+            --filename="$out_file" --font="Monospace 10" --width="$TEXT_W" --height="$TEXT_H"
     else
-        zenity --error --no-markup --title="Process Synchronization" --text="$(cat "$out_file")"
+        msg_error "Process Synchronization" "$(cat "$out_file")"
     fi
 }
 
@@ -795,7 +858,7 @@ system_info() {
         echo "Uptime and Load (uptime):"
         echo "--------------------------------------------------"
         uptime
-    } | show_text "System Information"
+    } | show_text "ℹ️ System Information"
 }
 
 # ---------------------------------------------------------------------
@@ -831,7 +894,7 @@ memory_disk_info() {
         echo "--------------------------------------------------"
         # "." = current folder; the script did "cd" into the project folder.
         du -sh .
-    } | show_text "Memory and Disk Information"
+    } | show_text "💾 Memory and Disk Information"
 }
 
 # ---------------------------------------------------------------------
@@ -844,7 +907,7 @@ command_execution() {
     local choice cmd_name output
     while true; do
         choice=$(zenity --list \
-            --title="Command Execution" \
+            --title="⌨️ Command Execution" \
             --text="Select a safe command to run:" \
             --column="No." --column="Command" --column="Description" \
             1 "date"     "Show the current date and time" \
@@ -853,11 +916,11 @@ command_execution() {
             4 "ls"       "List the files of the project folder" \
             5 "uptime"   "Show how long the system has been running" \
             6 "uname -a" "Show kernel and system information" \
-            7 "Back to Main Menu" "" \
-            --width=600 --height=420) || return   # Cancel -> back to main menu
+            7 "🔙 Back to Main Menu" "" \
+            --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
 
         if [ -z "$choice" ]; then
-            zenity --error --no-markup --title="No Selection" --text="Please select a command from the list."
+            msg_error "No Selection" "Please select a command from the list."
             continue
         fi
         choice="${choice%%|*}"
@@ -871,48 +934,118 @@ command_execution() {
             5) cmd_name="uptime";   output=$(uptime 2>&1) ;;
             6) cmd_name="uname -a"; output=$(uname -a 2>&1) ;;
             7) return ;;
-            *) zenity --error --no-markup --title="Invalid Option" --text="Invalid option selected."
+            *) msg_error "Invalid Option" "Invalid option selected."
                continue ;;
         esac
 
         # Show the command and its output. show_text is defined in Module 3.
-        { echo "\$ $cmd_name"; echo; echo "$output"; } | show_text "Command: $cmd_name"
+        { echo "\$ $cmd_name"; echo; echo "$output"; } | show_text "⌨️ Command: $cmd_name"
     done
 }
 
 # ---------------------------------------------------------------------
 # Module 10: Exit with confirmation.
-# zenity --question --no-markup returns 0 for Yes and 1 for No.
-# Yes -> close the app.  No -> just return, the loop shows the menu again.
+# ask_confirm returns 0 for Yes and 1 for No.
+# Yes -> shutdown animation, then close.  No -> return to the menu.
 # ---------------------------------------------------------------------
 confirm_exit() {
-    if zenity --question --no-markup --title="Exit" --text="Are you sure you want to exit?"; then
-        zenity --info --no-markup --title="Goodbye" --text="Thank you for using OS Simulator!" --timeout=2
+    if ask_confirm "🚪 Exit" "Are you sure you want to exit?"; then
+        show_shutdown
         exit 0
     fi
 }
+
+# show_shutdown: progress bar shown while "shutting down".
+# Lines with a number set the bar (0-100); lines starting with "#"
+# change the text. --auto-close closes the window at 100%.
+show_shutdown() {
+    {
+        echo "20";  echo "# Saving session...";        sleep 0.5
+        echo "45";  echo "# Stopping services...";     sleep 0.5
+        echo "70";  echo "# Unmounting workspace...";  sleep 0.5
+        echo "95";  echo "# Goodbye, $(whoami)! 👋";   sleep 0.6
+        echo "100"
+    } | zenity --progress --title="🚪 OS Simulator" --width="$MSG_W" \
+        --text="Shutting down OS Simulator..." --percentage=0 \
+        --auto-close --no-cancel
+}
+
+# ---------------------------------------------------------------------
+# Start-up screens: splash (boot progress bar) and welcome message.
+# ---------------------------------------------------------------------
+
+# show_splash: "booting" progress bar, about 2.5 seconds.
+# The real checks (zenity, python3, folders) already ran above;
+# this window only shows the steps in a nice way.
+show_splash() {
+    {
+        echo "10";  echo "# Loading kernel modules...";  sleep 0.5
+        echo "35";  echo "# Checking Python...";         sleep 0.5
+        echo "60";  echo "# Preparing workspace...";     sleep 0.5
+        echo "85";  echo "# Starting services...";       sleep 0.5
+        echo "95";  echo "# Ready!";                     sleep 0.5
+        echo "100"
+    } | zenity --progress --title="🖥️ OS Simulator" --width="$MSG_W" \
+        --text="Booting OS Simulator..." --percentage=0 \
+        --auto-close --no-cancel
+}
+
+# show_welcome: greeting that depends on the time of day.
+show_welcome() {
+    local hour greeting
+    # date +%H gives the hour 00-23. "10#" makes bash read "08" and
+    # "09" as normal decimal numbers (a leading 0 would mean octal).
+    hour=$((10#$(date +%H)))
+    if [ "$hour" -lt 12 ]; then
+        greeting="🌅 Good Morning"
+    elif [ "$hour" -lt 17 ]; then
+        greeting="☀️ Good Afternoon"
+    else
+        greeting="🌙 Good Evening"
+    fi
+
+    zenity --info --title="👋 Welcome" --icon="$APP_ICON" --width="$MSG_W" \
+        --text="<span size='x-large' foreground='$C_BLUE'><b>$greeting, $(escape_markup "$(whoami)")!</b></span>\n\n<big>Welcome to <b>OS Simulator</b></big>\n<span foreground='gray'>Bash • Zenity • Python 3</span>"
+}
+
+# status_line: one coloured line for the top of the main menu:
+# user, host name, current time and RAM usage in percent.
+status_line() {
+    local ram
+    # free (in KB): on the "Mem:" line $2 = total, $3 = used.
+    ram=$(free | awk '/^Mem:/ {printf "%d", $3 * 100 / $2}')
+    echo "<span foreground='$C_BLUE'>👤 <b>$(escape_markup "$(whoami)")</b>    🖥️ <b>$(escape_markup "$(hostname)")</b>    🕒 <b>$(date '+%H:%M')</b>    🧠 RAM used: <b>${ram}%</b></span>"
+}
+
+# ---------------------------------------------------------------------
+# Program start: splash screen, then the welcome message.
+# ---------------------------------------------------------------------
+show_splash
+show_welcome
 
 # ---------------------------------------------------------------------
 # Module 1: Main menu loop.
 # "while true" repeats forever; the only way out is "exit" in confirm_exit.
 # ---------------------------------------------------------------------
 while true; do
-    # Show the menu. The first column (No.) is returned when a row is chosen.
-    # Width/height are big enough so all 9 options fit without scrolling.
+    # Show the menu. Column 1 (No.) is hidden with --hide-column=1, but it
+    # is still the value that zenity returns when a row is chosen.
+    # The status line is built again every time, so time and RAM are fresh.
     choice=$(zenity --list \
-        --title="Operating System Simulator" \
-        --text="Select an option:" \
-        --column="No." --column="Option" \
-        1 "File Management" \
-        2 "Process Management" \
-        3 "CPU Scheduling Algorithms" \
-        4 "Memory Allocation Algorithms" \
-        5 "Process Synchronization" \
-        6 "System Information" \
-        7 "Memory and Disk Information" \
-        8 "Command Execution" \
-        9 "Exit" \
-        --width=500 --height=480)
+        --title="🖥️ Operating System Simulator" \
+        --text="$(status_line)\n\n<b>Select a module:</b>" \
+        --column="No." --column="Module" --column="Description" \
+        --hide-column=1 \
+        1 "📁 File Management"            "Create, read, copy, rename and delete files" \
+        2 "⚙️ Process Management"         "View, search and terminate processes" \
+        3 "🖥️ CPU Scheduling"             "FCFS, SJF, Priority and Round Robin" \
+        4 "🧠 Memory Allocation"          "First Fit, Best Fit and Worst Fit" \
+        5 "🔒 Process Synchronization"    "Race condition and Lock demo" \
+        6 "ℹ️ System Information"         "User, host, kernel and uptime" \
+        7 "💾 Memory and Disk Info"       "RAM, disk usage and folder size" \
+        8 "⌨️ Command Execution"          "Run safe commands (date, ls, ...)" \
+        9 "🚪 Exit"                       "Shut down the simulator" \
+        --width="$MENU_W" --height="$MENU_H")
 
     # $? = exit code of zenity. Non-zero means Cancel or window closed.
     # In that case we treat it like Exit and ask for confirmation.
@@ -923,7 +1056,7 @@ while true; do
 
     # OK pressed but no row selected -> show error and show menu again.
     if [ -z "$choice" ]; then
-        zenity --error --no-markup --title="No Selection" --text="Please select an option from the list."
+        msg_error "No Selection" "Please select an option from the list."
         continue
     fi
 
@@ -942,6 +1075,6 @@ while true; do
         7) memory_disk_info ;;
         8) command_execution ;;
         9) confirm_exit ;;
-        *) zenity --error --no-markup --title="Invalid Option" --text="Invalid option selected." ;;
+        *) msg_error "Invalid Option" "Invalid option selected." ;;
     esac
 done
