@@ -485,8 +485,117 @@ cpu_scheduling() {
     zenity --info --title="CPU Scheduling Algorithms" --text="Coming soon"
 }
 
+# ---------------------------------------------------------------------
+# Module 5: Memory Allocation Algorithms (First Fit, Best Fit, Worst Fit)
+# Bash collects the input with Zenity, runs the Python algorithm with
+# command-line arguments, saves the result in output/ and shows it.
+# ---------------------------------------------------------------------
+
+# ask_count TITLE WHAT
+# Asks "how many" (1-10) and prints the number. Returns 1 on Cancel/bad input.
+ask_count() {
+    local n
+    n=$(zenity --entry --title="$1" --text="Enter the number of $2 (1-10):") || return 1
+
+    # ^[1-9][0-9]*$ = whole number without leading zero, minus or letters.
+    if ! [[ "$n" =~ ^[1-9][0-9]*$ ]] || [ "$n" -gt 10 ]; then
+        zenity --error --title="$1" --text="Number of $2 must be a whole number from 1 to 10."
+        return 1
+    fi
+    echo "$n"
+}
+
+# ask_sizes TITLE LABEL COUNT
+# Shows one zenity --forms window with COUNT fields (e.g. "Block 1 size").
+# Prints the sizes separated by spaces. Returns 1 on Cancel/bad input.
+ask_sizes() {
+    local title="$1" label="$2" count="$3" i result sizes v
+    local fields=()
+
+    # Build the list of form fields: --add-entry="Block 1 size" ...
+    for ((i = 1; i <= count; i++)); do
+        fields+=(--add-entry="$label $i size")
+    done
+
+    # zenity --forms returns all values in one line, separated by "|".
+    result=$(zenity --forms --title="$title" --text="Enter the $label sizes:" \
+        --separator="|" "${fields[@]}") || return 1   # Cancel
+
+    # Split the line at "|" into the array "sizes".
+    IFS='|' read -r -a sizes <<< "$result"
+
+    if [ ${#sizes[@]} -ne "$count" ]; then
+        zenity --error --title="$title" --text="Please fill in all $count $label sizes."
+        return 1
+    fi
+    for v in "${sizes[@]}"; do
+        if ! [[ "$v" =~ ^[1-9][0-9]*$ ]]; then
+            zenity --error --title="$title" \
+                --text="Invalid $label size: \"$v\"\nSizes must be whole numbers of 1 or more."
+            return 1
+        fi
+    done
+    echo "${sizes[*]}"
+}
+
+# run_memory_algorithm NAME FILE
+# NAME = shown in titles (e.g. "First Fit"), FILE = python file without .py
+run_memory_algorithm() {
+    local name="$1" file="$2" nb np blocks procs out_file
+    local -a args b_arr p_arr
+
+    nb=$(ask_count "$name" "memory blocks") || return
+    blocks=$(ask_sizes "$name" "Block" "$nb") || return
+    np=$(ask_count "$name" "processes") || return
+    procs=$(ask_sizes "$name" "Process" "$np") || return
+
+    # Build the argument list: nb B1 B2 .. np P1 P2 ..
+    # $blocks and $procs only contain checked numbers, so splitting
+    # them at spaces with "read -a" is safe.
+    read -r -a b_arr <<< "$blocks"
+    read -r -a p_arr <<< "$procs"
+    args=("$nb" "${b_arr[@]}" "$np" "${p_arr[@]}")
+
+    out_file="output/${file}_result.txt"
+
+    # Run Python directly (no eval / bash -c). 2>&1 saves errors too.
+    if python3 "algorithms/$file.py" "${args[@]}" > "$out_file" 2>&1; then
+        zenity --text-info --title="$name Result" --filename="$out_file" \
+            --font="Monospace 10" --width=700 --height=500
+    else
+        zenity --error --title="$name Error" --text="$(cat "$out_file")"
+    fi
+}
+
+# ----- Memory Allocation sub-menu -----
+# Loops until the user chooses "Back to Main Menu" or presses Cancel.
 memory_allocation() {
-    zenity --info --title="Memory Allocation Algorithms" --text="Coming soon"
+    local choice
+    while true; do
+        choice=$(zenity --list \
+            --title="Memory Allocation Algorithms" \
+            --text="Select an algorithm:" \
+            --column="No." --column="Algorithm" \
+            1 "First Fit" \
+            2 "Best Fit" \
+            3 "Worst Fit" \
+            4 "Back to Main Menu" \
+            --width=450 --height=330) || return   # Cancel -> back to main menu
+
+        if [ -z "$choice" ]; then
+            zenity --error --title="No Selection" --text="Please select an option from the list."
+            continue
+        fi
+        choice="${choice%%|*}"
+
+        case "$choice" in
+            1) run_memory_algorithm "First Fit" first_fit ;;
+            2) run_memory_algorithm "Best Fit"  best_fit ;;
+            3) run_memory_algorithm "Worst Fit" worst_fit ;;
+            4) return ;;
+            *) zenity --error --title="Invalid Option" --text="Invalid option selected." ;;
+        esac
+    done
 }
 
 process_sync() {
