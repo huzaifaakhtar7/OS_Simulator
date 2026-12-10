@@ -481,8 +481,113 @@ process_management() {
     done
 }
 
+# ---------------------------------------------------------------------
+# Module 4: CPU Scheduling Algorithms (FCFS, SJF, Priority, Round Robin)
+# Bash collects the input with Zenity, runs the Python algorithm with
+# command-line arguments, saves the result in output/ and shows it.
+# All values are limited to 3 digits (0-999) to keep the output readable.
+# ---------------------------------------------------------------------
+
+# run_cpu_algorithm NAME FILE
+# NAME = shown in titles, FILE = python file name without .py
+run_cpu_algorithm() {
+    local name="$1" file="$2" n i result at bt pr quantum out_file
+    local -a args vals
+
+    # Round Robin needs the time quantum first (it is the first argument).
+    if [ "$file" = "round_robin" ]; then
+        quantum=$(zenity --entry --title="$name" --text="Enter the Time Quantum (1-999):") || return
+        if ! [[ "$quantum" =~ ^[1-9][0-9]{0,2}$ ]]; then
+            zenity --error --title="$name" --text="Time quantum must be a whole number from 1 to 999."
+            return
+        fi
+        args+=("$quantum")
+    fi
+
+    # ask_count is defined in Module 5 (checks 1-10).
+    n=$(ask_count "$name" "processes") || return
+    args+=("$n")
+
+    # One form per process: Arrival Time, Burst Time (and Priority).
+    for ((i = 1; i <= n; i++)); do
+        if [ "$file" = "priority" ]; then
+            result=$(zenity --forms --title="Process P$i" --separator="|" \
+                --text="Enter the details of process P$i\n(lower priority number = higher priority)" \
+                --add-entry="Arrival Time" --add-entry="Burst Time" \
+                --add-entry="Priority") || return
+        else
+            result=$(zenity --forms --title="Process P$i" --separator="|" \
+                --text="Enter the details of process P$i" \
+                --add-entry="Arrival Time" --add-entry="Burst Time") || return
+        fi
+
+        # Split "AT|BT|PR" at "|" into at, bt, pr.
+        IFS='|' read -r at bt pr <<< "$result"
+
+        # AT: 0 or more. ^[0-9]{1,3}$ = 1 to 3 digits, nothing else.
+        if ! [[ "$at" =~ ^[0-9]{1,3}$ ]]; then
+            zenity --error --title="Process P$i" --text="Arrival Time of P$i must be a whole number from 0 to 999."
+            return
+        fi
+        # BT: 1 or more (first digit cannot be 0).
+        if ! [[ "$bt" =~ ^[1-9][0-9]{0,2}$ ]]; then
+            zenity --error --title="Process P$i" --text="Burst Time of P$i must be a whole number from 1 to 999."
+            return
+        fi
+        args+=("$at" "$bt")
+
+        if [ "$file" = "priority" ]; then
+            if ! [[ "$pr" =~ ^[0-9]{1,3}$ ]]; then
+                zenity --error --title="Process P$i" --text="Priority of P$i must be a whole number from 0 to 999."
+                return
+            fi
+            args+=("$pr")
+        fi
+    done
+
+    out_file="output/${file}_result.txt"
+
+    # Run Python directly with the argument list (no eval / bash -c).
+    if python3 "algorithms/$file.py" "${args[@]}" > "$out_file" 2>&1; then
+        zenity --text-info --title="$name Result" --filename="$out_file" \
+            --font="Monospace 10" --width=800 --height=550
+    else
+        # exit code 1 -> the file contains the "Error: ..." message
+        zenity --error --title="$name Error" --text="$(cat "$out_file")"
+    fi
+}
+
+# ----- CPU Scheduling sub-menu -----
+# Loops until the user chooses "Back to Main Menu" or presses Cancel.
 cpu_scheduling() {
-    zenity --info --title="CPU Scheduling Algorithms" --text="Coming soon"
+    local choice
+    while true; do
+        choice=$(zenity --list \
+            --title="CPU Scheduling Algorithms" \
+            --text="Select an algorithm:" \
+            --column="No." --column="Algorithm" \
+            1 "FCFS (First Come First Serve)" \
+            2 "SJF (Shortest Job First, Non-Preemptive)" \
+            3 "Priority Scheduling (Non-Preemptive)" \
+            4 "Round Robin" \
+            5 "Back to Main Menu" \
+            --width=500 --height=370) || return   # Cancel -> back to main menu
+
+        if [ -z "$choice" ]; then
+            zenity --error --title="No Selection" --text="Please select an option from the list."
+            continue
+        fi
+        choice="${choice%%|*}"
+
+        case "$choice" in
+            1) run_cpu_algorithm "FCFS" fcfs ;;
+            2) run_cpu_algorithm "SJF" sjf ;;
+            3) run_cpu_algorithm "Priority Scheduling" priority ;;
+            4) run_cpu_algorithm "Round Robin" round_robin ;;
+            5) return ;;
+            *) zenity --error --title="Invalid Option" --text="Invalid option selected." ;;
+        esac
+    done
 }
 
 # ---------------------------------------------------------------------
