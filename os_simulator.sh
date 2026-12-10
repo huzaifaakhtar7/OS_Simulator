@@ -10,7 +10,8 @@
 # Module 7  : System Information
 # Module 8  : Memory and Disk Information
 # Module 9  : Command Execution (fixed list of safe commands)
-# Extra     : Activity Log (logs/activity.log), Save Report, Compare All
+# Extra     : Activity Log (logs/activity.log), Save Report, Compare All,
+#             Help and About
 # Module 10 : Exit with a "Are you sure?" confirmation.
 #
 # Every menu option calls its own Bash function.
@@ -39,10 +40,19 @@ cd "$(dirname "$0")" || exit 1
 # ---------------------------------------------------------------------
 APP_ICON="computer"          # icon name from the system icon theme
 
+# Project information (shown in "About").
+# >>> Put your own name and student ID here. <<<
+APP_VERSION="1.0"
+STUDENT_NAME="<NAME>"
+STUDENT_ID="<ID>"
+COURSE="CSC-203 Operating Systems"
+SEMESTER="Fall 2026"
+UNIVERSITY="UIT University"
+
 # Same window sizes everywhere, so all windows look alike.
 MSG_W=460                    # info / error / question / progress
 FORM_W=460                   # entry and forms dialogs
-MENU_W=680; MENU_H=520       # all menus and pick lists
+MENU_W=680; MENU_H=620       # all menus and pick lists
 TEXT_W=950; TEXT_H=580       # all text-info (output) windows
 
 # Colors used in messages.
@@ -460,7 +470,7 @@ pm_view_pid() {
 # ----- 4. CPU and Memory Usage (ps sorted / top snapshot) -----
 pm_usage() {
     local choice
-    choice=$(zenity --list --title="CPU and Memory Usage" --text="Select a view:" \
+    choice=$(zenity --list --title="📊 CPU and Memory Usage" --text="Select a view:" \
         --column="No." --column="View" \
         1 "Top 20 processes by CPU usage (ps)" \
         2 "Snapshot of top command (top)" \
@@ -536,19 +546,45 @@ pm_terminate() {
     fi
 }
 
+# ----- 6. Top 5 CPU-hungry processes (quick view) -----
+# head -n 6 = the header line + the first 5 processes.
+pm_top5() {
+    ps -eo pid,user,%cpu,%mem,comm --sort=-%cpu | head -n 6 \
+        | show_text "🔥 Top 5 CPU-hungry Processes"
+}
+
+# process_summary
+# Counts processes by their STATE (first letter of the STAT column):
+#   R = running, S = sleeping, D = waiting for disk (uninterruptible
+#   sleep), I = idle kernel thread (counted as sleeping, like top does),
+#   T = stopped, Z = zombie.
+# Prints one coloured line for the top of the Process Management menu.
+process_summary() {
+    local states total running sleeping other
+    # stat= prints only the state, no header; cut -c1 keeps the first letter
+    states=$(ps -eo stat= | cut -c1)
+    total=$(echo "$states" | wc -l)
+    running=$(echo "$states" | grep -c '^R')
+    sleeping=$(echo "$states" | grep -c '^[SDI]')
+    other=$((total - running - sleeping))     # stopped, zombie, ...
+    echo "<span foreground='$C_BLUE'>📊 Total: <b>$total</b>    🟢 Running: <b>$running</b>    💤 Sleeping: <b>$sleeping</b>    ⚪ Other: <b>$other</b></span>"
+}
+
 # ----- Process Management sub-menu -----
 # Loops until the user chooses "Back to Main Menu" or presses Cancel.
 process_management() {
     local choice
     while true; do
+        # The summary is built again every time, so the numbers are fresh.
         choice=$(zenity --list \
             --title="⚙️ Process Management" \
-            --text="Select an operation:" \
+            --text="$(process_summary)\n\n<b>Select an operation:</b>" \
             --column="No." --column="Operation" \
             1 "📋 View All Processes" \
             2 "🔍 Search Process" \
             3 "🆔 View Process ID" \
             4 "📊 CPU and Memory Usage" \
+            7 "🔥 Top 5 CPU-hungry Processes" \
             5 "⛔ Terminate Process" \
             6 "🔙 Back to Main Menu" \
             --width="$MENU_W" --height="$MENU_H") || return   # Cancel -> back to main menu
@@ -566,6 +602,7 @@ process_management() {
             4) pm_usage ;;
             5) pm_terminate ;;
             6) return ;;
+            7) pm_top5 ;;
             *) msg_error "Invalid Option" "Invalid option selected." ;;
         esac
     done
@@ -1128,6 +1165,72 @@ confirm_exit() {
 }
 
 # ---------------------------------------------------------------------
+# Help: a short guide for every module (main menu option "❓ Help").
+# The text is written with a "here-document" (cat <<'EOF' ... EOF):
+# everything between the two EOF lines is printed exactly as written.
+# ---------------------------------------------------------------------
+show_help() {
+    cat <<'HELP' | show_text "❓ Help - How to use OS Simulator"
+OS SIMULATOR - HELP
+==================================================================
+Choose a module in the main menu and press OK (or double-click it).
+Cancel always goes back to the previous menu.
+
+1. FILE MANAGEMENT
+   Create, display, read, rename, copy and delete files, and create
+   and delete directories. Everything happens ONLY inside workspace/.
+   Names must not be empty, contain "/" or "..", or start with "-".
+   Deleting always asks "Are you sure?". A directory must be empty
+   before it can be deleted.
+
+2. PROCESS MANAGEMENT
+   The top line shows how many processes are running / sleeping.
+   View all processes, search by name, show the PIDs of a name,
+   CPU and memory usage, Top 5 CPU-hungry processes.
+   Terminate: enter a PID. Only YOUR own processes can be stopped,
+   never PID 1, the simulator itself or system processes.
+
+3. CPU SCHEDULING
+   FCFS, SJF, Priority (lower number = higher priority), Round Robin.
+   Enter the number of processes (1-10), then Arrival Time and Burst
+   Time (and Priority) of each process. Round Robin also needs the
+   time quantum. Result: CT, TAT, WT, averages and a Gantt chart.
+   Compare All      : runs all 4 on the same data, shows the best.
+   Use Example Data : runs the lab manual example in one click.
+
+4. MEMORY ALLOCATION
+   First Fit, Best Fit, Worst Fit. Enter the block sizes and the
+   process sizes. Compare All and Use Example Data work like above.
+
+5. PROCESS SYNCHRONIZATION
+   Several processes add 1 to a shared counter. Without a lock some
+   updates are lost (race condition); with a lock it is always right.
+   Try 4 processes and 50000 increments.
+
+6. SYSTEM INFORMATION      : user, host, date, kernel, uptime.
+7. MEMORY AND DISK INFO    : RAM and disk usage bars, free, df, du.
+8. COMMAND EXECUTION       : run date, whoami, pwd, ls, uptime, uname -a.
+
+EXTRA
+   Save Report        : button in every result window; saves a copy
+                        in output/ with the date and time in the name.
+   View Activity Log  : history of all operations (logs/activity.log),
+                        with a Clear Log button.
+   Exit               : asks for confirmation before closing.
+HELP
+}
+
+# ---------------------------------------------------------------------
+# About: project information (main menu option "ℹ️ About").
+# The student name and ID are escaped, so even "<NAME>" is shown
+# correctly and does not break the markup.
+# ---------------------------------------------------------------------
+show_about() {
+    zenity --info --title="ℹ️ About OS Simulator" --icon="$APP_ICON" --width="$MSG_W" \
+        --text="<span size='x-large' foreground='$C_BLUE'><b>🖥️ OS Simulator</b></span>\n<span foreground='gray'>GUI Operating System Simulator - Version $APP_VERSION</span>\n\n<b>Course:</b> $COURSE\n<b>Semester:</b> $SEMESTER\n<b>University:</b> $UNIVERSITY\n\n<b>Student Name:</b> $(escape_markup "$STUDENT_NAME")\n<b>Student ID:</b> $(escape_markup "$STUDENT_ID")\n\n<b>Tools used:</b> Bash, Zenity, Python 3, Linux commands"
+}
+
+# ---------------------------------------------------------------------
 # Activity Log viewer (main menu option "📜 View Activity Log")
 # Shows logs/activity.log with a "Clear Log" button.
 # ---------------------------------------------------------------------
@@ -1230,7 +1333,8 @@ show_welcome
 while true; do
     # Show the menu. Column 1 (No.) is hidden with --hide-column=1, but it
     # is still the value that zenity returns when a row is chosen.
-    # Exit keeps number 9; the Activity Log (10) is shown above it.
+    # Exit keeps number 9; Activity Log (10), Help (11) and About (12)
+    # are shown above it.
     # The status line is built again every time, so time and RAM are fresh.
     choice=$(zenity --list \
         --title="🖥️ Operating System Simulator" \
@@ -1246,6 +1350,8 @@ while true; do
         7 "💾 Memory and Disk Info"       "RAM, disk usage and folder size" \
         8 "⌨️ Command Execution"          "Run safe commands (date, ls, ...)" \
         10 "📜 View Activity Log"         "History of all operations" \
+        11 "❓ Help"                      "How to use every module" \
+        12 "ℹ️ About"                     "Project, course and student info" \
         9 "🚪 Exit"                       "Shut down the simulator" \
         --width="$MENU_W" --height="$MENU_H")
 
@@ -1278,6 +1384,8 @@ while true; do
         8) command_execution ;;
         9) confirm_exit ;;
         10) view_activity_log ;;
+        11) show_help ;;
+        12) show_about ;;
         *) msg_error "Invalid Option" "Invalid option selected." ;;
     esac
 done

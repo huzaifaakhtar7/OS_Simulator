@@ -6,13 +6,18 @@ the main program is written in **Bash**, and the scheduling, memory and
 synchronization algorithms are written in **Python 3**. Standard Linux
 commands (`ps`, `kill`, `free`, `df`, `ls`, ...) do the real work.
 
+- **Course:** CSC-203 Operating Systems, Fall 2026, UIT University
+- **Version:** 1.0
+- **Student:** see the "ℹ️ About" window (set `STUDENT_NAME` and
+  `STUDENT_ID` at the top of `os_simulator.sh`)
+
 ## Features (per module)
 
 | # | Module | What it does |
 |---|--------|--------------|
 | 1 | **Main Menu** | Boot splash screen, time-based welcome, then a menu with icons, descriptions and a live status line (user, host, time, RAM %). Loops until the user chooses Exit. |
 | 2 | **File Management** | Create, display, read, rename, copy and delete files; create and delete directories (`touch`, `ls`, `cat`, `mv`, `cp`, `rm`, `mkdir`, `rmdir`). Works **only inside `workspace/`**. Names are validated (not empty, no `/`, no `..`, no `|`, must not start with `-`). Asks for confirmation before deleting. |
-| 3 | **Process Management** | View all processes (`ps aux`), search by name (`pgrep -a`), show PIDs (`pgrep`), CPU/memory usage (`ps --sort=-%cpu`, `top -b -n 1`), terminate a process (`kill`, SIGTERM). Termination is protected: only your own processes, never PID 1, never the simulator itself, never essential system processes (systemd, gnome-shell, Xorg, ...), always with confirmation. |
+| 3 | **Process Management** | A summary line on top (total / running / sleeping processes). View all processes (`ps aux`), search by name (`pgrep -a`), show PIDs (`pgrep`), CPU/memory usage (`ps --sort=-%cpu`, `top -b -n 1`), Top 5 CPU-hungry processes, terminate a process (`kill`, SIGTERM). Termination is protected: only your own processes, never PID 1, never the simulator itself, never essential system processes (systemd, gnome-shell, Xorg, ...), always with confirmation. |
 | 4 | **CPU Scheduling** | FCFS, SJF (non-preemptive), Priority (non-preemptive, lower number = higher priority) and Round Robin. Shows PID, AT, BT, CT, TAT, WT, average TAT, average WT and a text Gantt chart whose boxes are proportional to the duration (with CPU idle time). **Compare All** runs all 4 algorithms on the same data and shows the best one (lowest average WT) with a reason. **Use Example Data** runs the lab manual example in one click. |
 | 5 | **Memory Allocation** | First Fit, Best Fit and Worst Fit. A block can hold several processes while it has enough remaining space. Shows the allocation table and the remaining memory of every block. **Compare All** shows allocated processes, free memory and the best method. **Use Example Data** runs the lab manual example. |
 | 6 | **Process Synchronization** | Several processes increment a shared counter (`multiprocessing.Value`). Run once **without** a lock (race condition, updates are lost) and once **with** a `multiprocessing.Lock` (always correct). |
@@ -21,6 +26,8 @@ commands (`ps`, `kill`, `free`, `df`, `ls`, ...) do the real work.
 | 9 | **Command Execution** | Runs only a fixed list of safe commands: `date`, `whoami`, `pwd`, `ls`, `uptime`, `uname -a`. Nothing typed by the user is ever executed. |
 | 10 | **Exit** | Asks "Are you sure you want to exit?", then shows a shutdown progress bar. |
 | + | **Activity Log** | Every operation (file created, process terminated, algorithm run, command run, ...) is written with date and time to `logs/activity.log`. "📜 View Activity Log" in the main menu shows it, with a **Clear Log** button (asks for confirmation). |
+| + | **Help** | "❓ Help" in the main menu: a short guide for every module. |
+| + | **About** | "ℹ️ About": project title, course, student name and ID, tools, version. |
 | + | **Save Report** | Every algorithm result window has a **💾 Save Report** button that saves a copy like `output/fcfs_2026-12-10_22-30-15.txt`. |
 
 **Look and feel:** only Zenity is used. Messages use Pango markup:
@@ -30,6 +37,24 @@ a desktop notification. All windows use the same sizes.
 **Safety rules:** no `eval`, no `bash -c`, no `sudo`, no `kill -9`.
 Every dialog handles the **Cancel** button (it goes back to the previous
 menu), and all input is validated with clear Zenity error messages.
+
+## Screenshots
+
+> Add screenshots of the running app here (save them in a `screenshots/`
+> folder), for example:
+>
+> - `screenshots/01_splash.png` – boot splash screen
+> - `screenshots/02_main_menu.png` – main menu with status line
+> - `screenshots/03_file_management.png` – File Management
+> - `screenshots/04_process_management.png` – Process Management summary
+> - `screenshots/05_fcfs_result.png` – FCFS result with Gantt chart
+> - `screenshots/06_compare_all.png` – CPU Compare All
+> - `screenshots/07_memory_compare.png` – Memory Compare All
+> - `screenshots/08_sync.png` – race condition vs Lock
+> - `screenshots/09_memory_disk.png` – RAM and disk usage bars
+> - `screenshots/10_activity_log.png` – Activity Log
+>
+> Markdown to show one: `![Main menu](screenshots/02_main_menu.png)`
 
 ## Folder structure
 
@@ -61,6 +86,8 @@ OS_Simulator/
 
 ## How to run
 
+Open a terminal and run:
+
 ```bash
 cd ~/Documents/OS_Simulator
 chmod +x os_simulator.sh
@@ -69,6 +96,9 @@ chmod +x os_simulator.sh
 
 The script first moves into its own folder (`cd "$(dirname "$0")"`), so it
 also works when it is started from another folder.
+
+**Quick demo for the viva:** CPU Scheduling → 📘 Use Example Data →
+📊 Compare All → 💾 Save Report, then main menu → 📜 View Activity Log.
 
 The Python programs can also be run alone from the terminal, for example:
 
