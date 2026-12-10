@@ -299,8 +299,186 @@ file_management() {
     done
 }
 
+# ---------------------------------------------------------------------
+# Module 3: Process Management
+# Uses ps, pgrep, top and kill. Never uses sudo, so the user can only
+# ever affect his/her own processes. kill sends normal SIGTERM only.
+# ---------------------------------------------------------------------
+
+# show_text TITLE
+# Reads text from stdin (a pipe) and shows it in a wide text window.
+# Monospace font keeps the columns of ps/top straight.
+show_text() {
+    zenity --text-info --title="$1" --font="Monospace 10" \
+        --width=1000 --height=550
+}
+
+# ask_process_name TITLE
+# Asks a process name and prints it. Returns 1 on Cancel or bad input.
+ask_process_name() {
+    local name
+    name=$(zenity --entry --title="$1" --text="Enter the process name (e.g. bash, firefox):") || return 1
+
+    if [ -z "$name" ]; then
+        zenity --error --title="$1" --text="Process name cannot be empty."
+        return 1
+    fi
+    # A name starting with "-" would look like a pgrep option.
+    if [[ "$name" == -* ]]; then
+        zenity --error --title="$1" --text="Process name must not start with \"-\"."
+        return 1
+    fi
+    echo "$name"
+}
+
+# ----- 1. View All Processes (ps aux) -----
+pm_view_all() {
+    ps aux | show_text "All Processes (ps aux)"
+}
+
+# ----- 2. Search Process (pgrep -a) -----
+pm_search() {
+    local name result
+    name=$(ask_process_name "Search Process") || return
+
+    # pgrep -a prints "PID full-command". "--" ends the options.
+    result=$(pgrep -a -- "$name")
+    if [ -z "$result" ]; then
+        zenity --info --title="Search Process" --text="No process found matching \"$name\"."
+        return
+    fi
+    # Add a small header and show the result.
+    { echo "Processes matching \"$name\":"; echo "PID   COMMAND"; echo "$result"; } \
+        | show_text "Search Result: $name"
+}
+
+# ----- 3. View Process ID (pgrep) -----
+pm_view_pid() {
+    local name pids
+    name=$(ask_process_name "View Process ID") || return
+
+    # pgrep without options prints only the PIDs, one per line.
+    pids=$(pgrep -- "$name")
+    if [ -z "$pids" ]; then
+        zenity --info --title="View Process ID" --text="No process found with name \"$name\"."
+        return
+    fi
+    zenity --info --title="View Process ID" \
+        --text="PID(s) of \"$name\":\n\n$pids"
+}
+
+# ----- 4. CPU and Memory Usage (ps sorted / top snapshot) -----
+pm_usage() {
+    local choice
+    choice=$(zenity --list --title="CPU and Memory Usage" --text="Select a view:" \
+        --column="No." --column="View" \
+        1 "Top 20 processes by CPU usage (ps)" \
+        2 "Snapshot of top command (top)" \
+        --width=450 --height=250) || return   # Cancel
+
+    case "${choice%%|*}" in
+        1) ps -eo pid,user,%cpu,%mem,comm --sort=-%cpu | head -n 20 \
+               | show_text "Top Processes by CPU Usage" ;;
+        # -b = batch mode (plain text), -n 1 = only one update.
+        2) top -b -n 1 | head -n 25 | show_text "top Snapshot" ;;
+        *) zenity --error --title="No Selection" --text="Please select an option from the list." ;;
+    esac
+}
+
+# ----- 5. Terminate Process (kill = SIGTERM) -----
+pm_terminate() {
+    local pid owner pname me
+    pid=$(zenity --entry --title="Terminate Process" --text="Enter the PID to terminate:") || return
+
+    # Check 1: positive whole number (no 0, no minus, no letters).
+    if ! [[ "$pid" =~ ^[1-9][0-9]*$ ]]; then
+        zenity --error --title="Terminate Process" --text="PID must be a positive number."
+        return
+    fi
+    # Check 2: PID 1 is init/systemd - the most important process.
+    if [ "$pid" -eq 1 ]; then
+        zenity --error --title="Terminate Process" --text="PID 1 is the init process. It cannot be terminated."
+        return
+    fi
+    # Check 3: not this simulator ($$) and not its parent ($PPID, the terminal shell).
+    if [ "$pid" -eq $$ ] || [ "$pid" -eq "$PPID" ]; then
+        zenity --error --title="Terminate Process" --text="You cannot terminate the OS Simulator itself."
+        return
+    fi
+    # Check 4: process must exist. ps -p returns non-zero if it does not.
+    if ! ps -p "$pid" > /dev/null 2>&1; then
+        zenity --error --title="Terminate Process" --text="No process exists with PID $pid."
+        return
+    fi
+
+    # Read the owner and the name. "=" after the field hides the header,
+    # user:32 stops ps from cutting long user names. tr removes spaces.
+    owner=$(ps -o user:32= -p "$pid" | tr -d ' ')
+    pname=$(ps -o comm= -p "$pid")
+    me=$(whoami)
+
+    # Check 5: only the current user's own processes.
+    if [ "$owner" != "$me" ]; then
+        zenity --error --title="Terminate Process" \
+            --text="Process $pid ($pname) belongs to user \"$owner\".\nYou can only terminate your own processes."
+        return
+    fi
+    # Check 6: essential desktop/system processes are protected.
+    # The "*" patterns also match longer names (e.g. gnome-session-binary).
+    case "$pname" in
+        systemd*|gnome-shell|gnome-session*|Xorg|Xwayland|dbus-daemon|dbus-broker*|\
+        pulseaudio|pipewire*|wireplumber|sshd|login)
+            zenity --error --title="Terminate Process" \
+                --text="\"$pname\" is an essential system process.\nIt cannot be terminated."
+            return ;;
+    esac
+
+    # Confirmation. No / Cancel -> nothing is killed.
+    zenity --question --title="Terminate Process" \
+        --text="Are you sure you want to terminate $pname (PID $pid)?" || return
+
+    # kill without options sends SIGTERM (polite "please stop").
+    if kill "$pid" 2>/dev/null; then
+        zenity --info --title="Terminate Process" \
+            --text="Process $pname (PID $pid) terminated successfully (SIGTERM sent)."
+    else
+        zenity --error --title="Terminate Process" --text="Could not terminate process $pid."
+    fi
+}
+
+# ----- Process Management sub-menu -----
+# Loops until the user chooses "Back to Main Menu" or presses Cancel.
 process_management() {
-    zenity --info --title="Process Management" --text="Coming soon"
+    local choice
+    while true; do
+        choice=$(zenity --list \
+            --title="Process Management" \
+            --text="Select an operation:" \
+            --column="No." --column="Operation" \
+            1 "View All Processes" \
+            2 "Search Process" \
+            3 "View Process ID" \
+            4 "CPU and Memory Usage" \
+            5 "Terminate Process" \
+            6 "Back to Main Menu" \
+            --width=500 --height=400) || return   # Cancel -> back to main menu
+
+        if [ -z "$choice" ]; then
+            zenity --error --title="No Selection" --text="Please select an option from the list."
+            continue
+        fi
+        choice="${choice%%|*}"
+
+        case "$choice" in
+            1) pm_view_all ;;
+            2) pm_search ;;
+            3) pm_view_pid ;;
+            4) pm_usage ;;
+            5) pm_terminate ;;
+            6) return ;;
+            *) zenity --error --title="Invalid Option" --text="Invalid option selected." ;;
+        esac
+    done
 }
 
 cpu_scheduling() {
