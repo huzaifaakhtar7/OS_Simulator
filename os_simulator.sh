@@ -2,10 +2,17 @@
 # =====================================================================
 # os_simulator.sh - Main application of the OS Simulator.
 # Module 1  : Main menu (Zenity) that loops until the user chooses Exit.
+# Module 2  : File Management (inside workspace/ only)
+# Module 3  : Process Management
+# Module 4  : CPU Scheduling (Python: fcfs, sjf, priority, round_robin)
+# Module 5  : Memory Allocation (Python: first_fit, best_fit, worst_fit)
+# Module 6  : Process Synchronization (Python: sync_counter)
+# Module 7  : System Information
+# Module 8  : Memory and Disk Information
+# Module 9  : Command Execution (fixed list of safe commands)
 # Module 10 : Exit with a "Are you sure?" confirmation.
 #
-# Every menu option calls its own Bash function. For now each function
-# only shows a "Coming soon" message; the real work is added later.
+# Every menu option calls its own Bash function.
 #
 # Zenity exit codes: 0 = OK/Yes, 1 = Cancel/No, -1 = error,
 #                    and the window close button (X) also returns non-zero.
@@ -39,7 +46,7 @@ fi
 mkdir -p algorithms workspace output
 
 # ---------------------------------------------------------------------
-# Module functions (others are still "Coming soon" placeholders)
+# Module functions
 # ---------------------------------------------------------------------
 # ---------------------------------------------------------------------
 # Module 2: File Management
@@ -820,8 +827,50 @@ memory_disk_info() {
     } | show_text "Memory and Disk Information"
 }
 
+# ---------------------------------------------------------------------
+# Module 9: Command Execution (safe commands only)
+# The user can only CHOOSE from a fixed list - nothing is typed.
+# The case statement maps every choice to one fixed command, so no
+# user text is ever run (no eval, no bash -c, no sudo).
+# ---------------------------------------------------------------------
 command_execution() {
-    zenity --info --title="Command Execution" --text="Coming soon"
+    local choice cmd_name output
+    while true; do
+        choice=$(zenity --list \
+            --title="Command Execution" \
+            --text="Select a safe command to run:" \
+            --column="No." --column="Command" --column="Description" \
+            1 "date"     "Show the current date and time" \
+            2 "whoami"   "Show the current user name" \
+            3 "pwd"      "Show the current folder" \
+            4 "ls"       "List the files of the project folder" \
+            5 "uptime"   "Show how long the system has been running" \
+            6 "uname -a" "Show kernel and system information" \
+            7 "Back to Main Menu" "" \
+            --width=600 --height=420) || return   # Cancel -> back to main menu
+
+        if [ -z "$choice" ]; then
+            zenity --error --title="No Selection" --text="Please select a command from the list."
+            continue
+        fi
+        choice="${choice%%|*}"
+
+        # Each number runs exactly one fixed command. 2>&1 also keeps errors.
+        case "$choice" in
+            1) cmd_name="date";     output=$(date 2>&1) ;;
+            2) cmd_name="whoami";   output=$(whoami 2>&1) ;;
+            3) cmd_name="pwd";      output=$(pwd 2>&1) ;;
+            4) cmd_name="ls";       output=$(ls -l . 2>&1) ;;   # "." = project folder
+            5) cmd_name="uptime";   output=$(uptime 2>&1) ;;
+            6) cmd_name="uname -a"; output=$(uname -a 2>&1) ;;
+            7) return ;;
+            *) zenity --error --title="Invalid Option" --text="Invalid option selected."
+               continue ;;
+        esac
+
+        # Show the command and its output. show_text is defined in Module 3.
+        { echo "\$ $cmd_name"; echo; echo "$output"; } | show_text "Command: $cmd_name"
+    done
 }
 
 # ---------------------------------------------------------------------
