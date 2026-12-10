@@ -1,26 +1,103 @@
 # OS Simulator
 
-A GUI-based Operating System Simulator built for a university Operating Systems
-lab on Ubuntu, using **Bash**, **Zenity**, **Python 3** and standard Linux commands.
+A GUI-based **Operating System Simulator** built for a university Operating
+Systems lab on Ubuntu. The user interface is made with **Zenity** dialogs,
+the main program is written in **Bash**, and the scheduling, memory and
+synchronization algorithms are written in **Python 3**. Standard Linux
+commands (`ps`, `kill`, `free`, `df`, `ls`, ...) do the real work.
 
-## Modules
-1. File Management (inside `workspace/` only)
-2. Process Management
-3. CPU Scheduling (FCFS, SJF, Priority, Round Robin)
-4. Memory Allocation (First Fit, Best Fit, Worst Fit)
-5. Process Synchronization
-6. System Information
-7. Memory and Disk Information
-8. Command Execution (safe commands only)
-9. Exit
+## Features (per module)
+
+| # | Module | What it does |
+|---|--------|--------------|
+| 1 | **Main Menu** | Zenity list with 9 options. Loops until the user chooses Exit. |
+| 2 | **File Management** | Create, display, read, rename, copy and delete files; create and delete directories (`touch`, `ls`, `cat`, `mv`, `cp`, `rm`, `mkdir`, `rmdir`). Works **only inside `workspace/`**. Names are validated (not empty, no `/`, no `..`, no `|`, must not start with `-`). Asks for confirmation before deleting. |
+| 3 | **Process Management** | View all processes (`ps aux`), search by name (`pgrep -a`), show PIDs (`pgrep`), CPU/memory usage (`ps --sort=-%cpu`, `top -b -n 1`), terminate a process (`kill`, SIGTERM). Termination is protected: only your own processes, never PID 1, never the simulator itself, never essential system processes (systemd, gnome-shell, Xorg, ...), always with confirmation. |
+| 4 | **CPU Scheduling** | FCFS, SJF (non-preemptive), Priority (non-preemptive, lower number = higher priority) and Round Robin. Shows PID, AT, BT, CT, TAT, WT, average TAT, average WT and a text Gantt chart (with CPU idle time). |
+| 5 | **Memory Allocation** | First Fit, Best Fit and Worst Fit. A block can hold several processes while it has enough remaining space. Shows the allocation table and the remaining memory of every block. |
+| 6 | **Process Synchronization** | Several processes increment a shared counter (`multiprocessing.Value`). Run once **without** a lock (race condition, updates are lost) and once **with** a `multiprocessing.Lock` (always correct). |
+| 7 | **System Information** | User, host name, date, architecture, uptime, `uname -a`, `uptime`. |
+| 8 | **Memory and Disk Information** | Total / used / available RAM, `free -h`, `df -h`, project folder size (`du -sh .`). |
+| 9 | **Command Execution** | Runs only a fixed list of safe commands: `date`, `whoami`, `pwd`, `ls`, `uptime`, `uname -a`. Nothing typed by the user is ever executed. |
+| 10 | **Exit** | Asks "Are you sure you want to exit?" before quitting. |
+
+**Safety rules:** no `eval`, no `bash -c`, no `sudo`, no `kill -9`.
+Every dialog handles the **Cancel** button (it goes back to the previous
+menu), and all input is validated with clear Zenity error messages.
+
+## Folder structure
+
+```
+OS_Simulator/
+├── os_simulator.sh        # main application (Bash + Zenity), all modules
+├── zenity.sh              # practice task: basic Zenity dialogs
+├── algorithms/            # Python algorithms (input via command-line arguments)
+│   ├── fcfs.py            # First Come First Serve
+│   ├── sjf.py             # Shortest Job First (non-preemptive)
+│   ├── priority.py        # Priority scheduling (non-preemptive)
+│   ├── round_robin.py     # Round Robin
+│   ├── first_fit.py       # First Fit memory allocation
+│   ├── best_fit.py        # Best Fit memory allocation
+│   ├── worst_fit.py       # Worst Fit memory allocation
+│   └── sync_counter.py    # shared counter: race condition and Lock
+├── workspace/             # the ONLY folder File Management can change
+├── output/                # result files (*_result.txt), not stored in git
+└── README.md
+```
 
 ## Requirements
+
 - Ubuntu / Linux
-- `zenity`, `python3`, `bash`
+- `bash`, `zenity`, `python3` (install with `sudo apt install zenity python3`)
 
 ## How to run
+
 ```bash
 cd ~/Documents/OS_Simulator
 chmod +x os_simulator.sh
 ./os_simulator.sh
 ```
+
+The script first moves into its own folder (`cd "$(dirname "$0")"`), so it
+also works when it is started from another folder.
+
+The Python programs can also be run alone from the terminal, for example:
+
+```bash
+python3 algorithms/fcfs.py 3 0 5 0 3 0 2
+python3 algorithms/round_robin.py 2 3 0 5 0 3 0 2
+python3 algorithms/priority.py 3 0 5 2 0 3 1 0 2 3
+python3 algorithms/first_fit.py 5 100 500 200 300 600 4 212 417 112 426
+python3 algorithms/sync_counter.py 4 50000
+```
+
+## How Bash passes data to Python
+
+1. Bash asks for the input with Zenity (`--entry` for one value, `--forms`
+   for several values). `zenity --forms` returns all values in one line
+   separated by `|`, for example `0|5`.
+2. Bash splits the line with `IFS='|' read ...` and validates every value
+   with a regular expression (whole numbers, correct range). Invalid input
+   shows a `zenity --error` and goes back to the menu.
+3. Bash collects the values in an array and runs Python **directly** with
+   them as command-line arguments (no `eval`, no `bash -c`):
+   ```bash
+   python3 "algorithms/$file.py" "${args[@]}" > "output/${file}_result.txt" 2>&1
+   ```
+4. Python reads the values from `sys.argv`, validates them again, and prints
+   the result table. On invalid input it prints `Error: ...` and exits with
+   code `1`.
+5. Bash checks the exit code: `0` → shows the result file with
+   `zenity --text-info`; `1` → shows the error message with `zenity --error`.
+
+Argument formats:
+
+| Program | Arguments |
+|---------|-----------|
+| `fcfs.py`, `sjf.py` | `n AT1 BT1 AT2 BT2 ...` |
+| `priority.py` | `n AT1 BT1 PR1 AT2 BT2 PR2 ...` |
+| `round_robin.py` | `quantum n AT1 BT1 AT2 BT2 ...` |
+| `first_fit.py`, `best_fit.py`, `worst_fit.py` | `nb B1 ... Bnb np P1 ... Pnp` |
+| `sync_counter.py` | `number_of_processes increments_per_process` (default `4 10000`) |
+
+Formulas used in CPU scheduling: `TAT = CT - AT`, `WT = TAT - BT`.
