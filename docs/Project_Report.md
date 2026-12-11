@@ -14,7 +14,7 @@
 | **Semester** | Fall 2026 |
 | **University** | UIT University |
 | **Lab** | Lab 14 – Open-Ended Project |
-| **Version** | 1.0 |
+| **Version** | 2.0 (Premium Edition) |
 | **Repository** | https://github.com/huzaifaakhtar7/OS_Simulator |
 
 ---
@@ -26,8 +26,10 @@ these ideas are hard to see directly. This project builds a small desktop
 application, the **OS Simulator**, that shows these ideas through simple
 graphical windows on Ubuntu.
 
-The main program is a Bash script (`os_simulator.sh`). All windows are made
-with **Zenity**. The CPU scheduling, memory allocation and synchronization
+The main program is a Bash script (`os_simulator.sh`) that loads small
+Bash modules from the `lib/` folder. All windows are made with **Zenity**,
+through one set of helper functions (`lib/ui.sh`) so that every window looks
+the same. The CPU scheduling, memory allocation and synchronization
 algorithms are written in **Python 3**. File, process and system information
 features use real Linux commands such as `ls`, `cp`, `ps`, `kill`, `free`
 and `df`.
@@ -62,7 +64,8 @@ enters, but they do not change the real Linux kernel.
 | **Zenity** | All GUI windows (lists, forms, messages, progress bars, notifications) |
 | **Python 3** | Scheduling, memory allocation and synchronization algorithms |
 | **Python `multiprocessing`** | Shared memory (`Value`), processes (`Process`), `Lock`, `Event` |
-| **Linux commands** | `touch`, `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `rmdir`, `ps`, `pgrep`, `top`, `kill`, `uname`, `hostname`, `whoami`, `date`, `uptime`, `free`, `df`, `du` |
+| **Linux commands** | `touch`, `ls`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `rmdir`, `find`, `stat`, `numfmt`, `ps`, `pgrep`, `top`, `kill`, `uname`, `hostname`, `whoami`, `date`, `uptime`, `free`, `df`, `du` |
+| **Pango markup** | Colors, bold text, bars and charts inside Zenity windows |
 | **Git and GitHub** | Version control and project hosting |
 
 ---
@@ -74,7 +77,7 @@ Bash is the Linux command-line shell and scripting language. In this project
 Bash:
 
 - runs the **main menu loop** (`while true; do ... done`) and every sub-menu loop;
-- calls a **function** for every module (for example `file_management`, `cpu_scheduling`);
+- loads the module files from `lib/` with `source` and calls a **function** for every module (for example `file_management`, `cpu_scheduling`);
 - **validates input** with regular expressions, for example `[[ "$n" =~ ^[1-9][0-9]*$ ]]`;
 - runs Linux commands and Python programs and checks their **exit codes** (`$?`, `if ...; then`).
 
@@ -86,18 +89,21 @@ The **exit code** tells which button was pressed: `0` = OK / Yes,
 
 | Zenity dialog | Used for |
 |---|---|
-| `--list` | Main menu, sub-menus, choosing a file or algorithm |
-| `--entry` | One value (file name, PID, number of processes, time quantum) |
+| `--list` | Main menu, sub-menus, Settings, process table, file table |
+| `--entry` | One value (file name, filter text, number of processes, time quantum) |
 | `--forms` | Several values at once (Arrival Time, Burst Time, Priority; block sizes) |
-| `--info`, `--error`, `--question` | Success, error and "Are you sure?" messages |
-| `--text-info` | Long output (process lists, algorithm results, help, activity log) |
-| `--progress` | Boot splash, "please wait" while syncing, shutdown |
+| `--info`, `--error`, `--question` | Success, error and "Are you sure?" messages; colored Gantt chart and memory picture (Pango markup) |
+| `--text-info` | Long output (algorithm results, help, activity log); `--editable` for Write to File |
+| `--progress` | Boot splash, pulsating "Running ..." while Python runs, shutdown |
 | `--notification` | Small pop-up after a successful operation |
 
-Example from the project (Cancel handling):
+No module calls `zenity` directly. Every window is opened by a helper in
+`lib/ui.sh`, and the only function that starts `zenity` is `zen`, which adds
+the dark theme and the logo icon. Example from the project (Cancel handling):
 
 ```bash
-name=$(zenity --entry --width="$FORM_W" --title="$1" --text="$2") || return 1   # Cancel
+# lib/files.sh - ask_name(): Cancel -> return 1 -> back to the menu
+name=$(ui_entry "$FM" "$1" "$2") || return 1
 ```
 
 ---
@@ -106,9 +112,9 @@ name=$(zenity --entry --width="$FORM_W" --title="$1" --text="$2") || return 1   
 
 ```
 +-------------+      +-------------------+      +---------------------------+
-|    User     | ---> |    Zenity GUI     | ---> |  Bash: os_simulator.sh    |
-| (mouse and  |      | menus, forms,     |      |  menu loops, validation,  |
-|  keyboard)  |      | messages          |      |  safety rules, logging    |
+|    User     | ---> |    Zenity GUI     | ---> |  lib/ui.sh (helpers) +    |
+| (mouse and  |      | menus, tables,    |      |  os_simulator.sh, lib/*.sh|
+|  keyboard)  |      | forms, charts     |      |  menus, checks, logging   |
 +-------------+      +-------------------+      +-------------+-------------+
        ^                                                      |
        |                                   +------------------+------------------+
@@ -123,15 +129,39 @@ name=$(zenity --entry --width="$FORM_W" --title="$1" --text="$2") || return 1   
        |                                   v                                   |
        |                         output/*.txt (results)                        |
        |                         logs/activity.log                             |
+       |                         config/settings.conf                          |
        |                                   |                                   |
        |                                   v                                   v
-       +--------------------------- Zenity result window (--text-info) <-------+
+       +------------ Gantt chart / memory picture / text window <--------------+
 ```
 
 - **Zenity** shows windows and returns what the user entered.
+- **`lib/ui.sh`** is the design system: one palette, one set of window sizes,
+  the dark theme and every dialog helper (`ui_menu`, `ui_table`, `ui_entry`,
+  `ui_error`, `ui_confirm`, `ui_run_python`, `ui_visual`, ...).
 - **Bash** controls everything: menus, checks, safety rules, logging.
 - **Python** only calculates and prints results.
 - **Linux commands** do the real work for files, processes and system information.
+
+### Bash modules in `lib/`
+
+| File | Contents |
+|---|---|
+| `os_simulator.sh` | Entry point: start-up checks, loads `lib/`, reads the settings, splash, welcome, Help, About, Exit and the main menu loop |
+| `lib/ui.sh` | Design system and all dialog helpers; `zen` is the only place that starts `zenity`; bars (`ui_bar`), colored boxes (`ui_box`), pulsating Python runner (`ui_run_python`), chart window (`ui_visual`) |
+| `lib/log.sh` | Activity log (`log_action`, `view_activity_log`) and Save Report (`save_report`) |
+| `lib/files.sh` | File Management, file table (`fm_rows`, `pick_item`), Write to File, File Info |
+| `lib/process.sh` | Process Management, process table with filter, safe terminate (`pm_check_pid`) |
+| `lib/scheduling.sh` | CPU Scheduling input, `run_algorithm`, colored Gantt chart (`cpu_gantt_markup`) |
+| `lib/memory.sh` | Memory Allocation input and colored block picture (`mem_block_markup`) |
+| `lib/sync.sh` | Process Synchronization |
+| `lib/sysinfo.sh` | System Information, Memory and Disk Information, main menu `dashboard` |
+| `lib/commands.sh` | Command Execution (fixed list of safe commands) |
+| `lib/settings.sh` | ⚙️ Settings: safe `key=value` parser, save, Settings menu |
+
+`os_simulator.sh` loads every file with `source`, so all functions are
+available in the one running shell. `lib/ui.sh` and `lib/log.sh` are loaded
+first, because all other modules use their helpers.
 
 ---
 
@@ -139,7 +169,14 @@ name=$(zenity --entry --width="$FORM_W" --title="$1" --text="$2") || return 1   
 
 ```
 OS_Simulator/
-├── os_simulator.sh              # main application: Zenity GUI + all modules (Bash)
+├── os_simulator.sh              # entry point: start-up, splash, main menu loop
+├── lib/                         # Bash modules (see the table in section 6)
+│   ├── ui.sh  log.sh  files.sh  process.sh  scheduling.sh
+│   └── memory.sh  sync.sh  sysinfo.sh  commands.sh  settings.sh
+├── assets/                      # logo.png and logo.svg (window and launcher icon)
+├── config/                      # settings.conf (created on the first start)
+├── install_launcher.sh          # adds OS Simulator to the applications menu
+├── uninstall_launcher.sh        # removes the launcher
 ├── zenity.sh                    # practice task: basic Zenity dialogs
 ├── algorithms/
 │   ├── fcfs.py                  # First Come First Serve scheduling
@@ -157,6 +194,8 @@ OS_Simulator/
 ├── logs/                        # activity.log (created when the app runs)
 ├── docs/
 │   ├── Project_Report.md        # this report
+│   ├── Project_Report.pdf       # this report as a PDF
+│   ├── make_pdf.sh              # builds the PDF
 │   └── screenshots/             # screenshots of the GUI and outputs
 ├── README.md                    # project documentation
 └── .gitignore                   # keeps output, logs and caches out of git
@@ -169,10 +208,18 @@ OS_Simulator/
 ### 8.1 Main Menu
 When the app starts, it checks that `zenity` and `python3` are installed and
 creates the working folders. Then it shows a boot progress bar (splash
-screen) and a welcome message with a time-based greeting. The main menu is a
-`zenity --list` with an icon and a description for every option. Above the
-list is a status line with the user, host name, time and RAM usage. The menu
-runs in a `while true` loop and only `exit` (after confirmation) stops it.
+screen, can be switched off in Settings) and a welcome message with a
+time-based greeting. The main menu is a `zenity --list` with an icon and a
+description for every option. Above the list is a live **dashboard** (Pango
+markup) with the user, host name, time, uptime, CPU load (from
+`/proc/loadavg`), colored RAM and disk bars like `▓▓▓▓▓░░░░░ 52%` and the
+number of processes (and how many are running). The menu runs in a
+`while true` loop and only `exit` (after confirmation) stops it.
+
+**Default row:** Zenity 4 cannot pre-select a row in a list. GTK 4 normally
+highlights the first row, and `ui_table` returns the first row if OK is
+pressed with nothing selected. So every list puts its most sensible choice
+first.
 
 ### 8.2 File Management (`file_management`)
 All operations work only inside `workspace/`. The user types only a plain
@@ -183,22 +230,33 @@ by `validate_name`: not empty, no `/`, no `..`, no `|`, and not starting with
 | Operation | Command | Notes |
 |---|---|---|
 | Create File | `touch` | error if the name already exists |
-| Display Files | `ls -l` | "workspace is empty" if nothing is there |
-| Read File | `cat` | file chosen from a list |
+| Display Files | `find`, `numfmt` | table: Type (📄/📁), Name, Size, Modified; "📋 ls -l" button for the classic view |
+| Read File | `cat` | file chosen from the file table |
 | Rename File | `mv` | error if the new name exists |
 | Copy File | `cp` | error if the copy name exists |
 | Delete File | `rm` | asks "Are you sure?" first |
 | Create Directory | `mkdir` | error if it exists |
 | Delete Directory | `rmdir` | asks first; clear error if not empty |
+| Write to File | `>>` (append) | text typed in an editable `zenity --text-info` window is added to the end |
+| File Info | `stat`, `wc -l` | type, size, permissions, owner, last modified, number of lines |
+
+Files and folders are always chosen from the same table (`pick_item`), which
+prints only the Name column (`--print-column=2`).
 
 ### 8.3 Process Management (`process_management`)
 A summary line shows the total, running and sleeping processes (from
-`ps -eo stat=`). Options: View All Processes (`ps aux`), Search Process
+`ps -eo stat=`). Options: **Process Table** — the top 50 processes sorted by
+CPU in a `zenity --list` table (PID, User, CPU%, MEM%, Command) with a
+**🔍 Filter** button that keeps only rows whose command or user contains the
+typed text, and a "📋 ps aux" button for the full list; Search Process
 (`pgrep -a`), View Process ID (`pgrep`), CPU and Memory Usage (top 20 by
 CPU with `ps --sort=-%cpu`, or a `top -b -n 1` snapshot), Top 5 CPU-hungry
 processes, and Terminate Process.
 
-Before `pm_terminate` runs `kill <pid>` (SIGTERM), it checks that the PID:
+**Terminate Process** no longer asks the user to type a PID. It shows a
+table of the user's **own** processes only (`ps -u $(whoami)`, without the
+simulator and its shell), and the user selects one. Before `pm_terminate`
+runs `kill <pid>` (SIGTERM), `pm_check_pid` still checks that the PID:
 
 1. is a positive number;
 2. is not PID 1;
@@ -212,18 +270,34 @@ and finally asks "Are you sure you want to terminate <name> (PID <pid>)?".
 ### 8.4 CPU Scheduling (`cpu_scheduling`)
 The user chooses FCFS, SJF, Priority or Round Robin, enters the number of
 processes (1–10) and fills one form per process. Bash validates every value
-and runs the Python program. Two extra options: **Compare All** runs all four
-algorithms on the same data, and **Use Example Data** runs the lab manual
-example in one click. See section 9.
+and runs the Python program while a pulsating "Running ..." window is shown.
+The Round Robin quantum box is pre-filled with the default from Settings.
+
+The result is drawn as a **colored Gantt chart** in a `zenity --info` window
+with Pango markup: Bash reads the text Gantt chart that Python printed
+(`cpu_gantt_markup`), gives every process its own background color, makes
+every box as wide as its duration (at least 5 characters), shows IDLE in grey
+and writes the times below. The button "📋 View Full Table" opens the full
+text result with CT, TAT, WT and the averages; the text version is always
+saved in `output/`.
+
+Two extra options: **Compare All** runs all four algorithms on the same data,
+and **Use Example Data** runs the lab manual example in one click. See
+section 9.
 
 ### 8.5 Memory Allocation (`memory_allocation`)
 The user chooses First Fit, Best Fit or Worst Fit and enters the block sizes
-and process sizes in two forms. **Compare All** and **Use Example Data** are
-also available. See section 10.
+and process sizes in two forms. The result is a **colored picture** of every
+block (`mem_block_markup`): the bar of a block is as long as its size
+compared with the biggest block, the part used by each process has the color
+of that process, and the free part is grey. Processes that did not fit are
+listed in red. "📋 View Full Table" shows the text result. **Compare All** and
+**Use Example Data** are also available. See section 10.
 
 ### 8.6 Process Synchronization (`process_sync`)
 The user enters the number of processes (1–10) and increments per process
-(1–100000). A progress bar is shown while `sync_counter.py` runs. See
+(1–100000). A pulsating progress window is shown while `sync_counter.py`
+runs (the same `ui_run_python` helper as the other algorithms). See
 section 11.
 
 ### 8.7 System Information (`system_info`)
@@ -244,6 +318,9 @@ command, so no typed text is ever executed.
 ### 8.10 Extra features
 - **Activity Log:** every operation is written with date and time to `logs/activity.log`; it can be viewed and cleared (with confirmation) from the main menu.
 - **Save Report:** every algorithm result window has a "Save Report" button that saves a timestamped copy in `output/`.
+- **⚙️ Settings:** dark theme, splash screen, notifications, default Round Robin quantum and confirm before exit, saved in `config/settings.conf`. The file is **never** run with `source` or `eval`: `settings_load` reads it line by line with `IFS='=' read`, accepts only the 5 known keys and only valid values (`on`/`off`, quantum 1–999) and ignores everything else, so a line like `RR_QUANTUM=$(rm -rf x)` does nothing.
+- **Dark theme:** only the simulator's own windows are dark; system settings are not changed.
+- **Desktop launcher:** `./install_launcher.sh` adds OS Simulator with its logo to the applications menu (for the current user only, no `sudo`).
 - **Help** and **About** windows.
 - **Exit:** "Are you sure you want to exit?", then a shutdown progress bar.
 
@@ -488,43 +565,51 @@ luck (for example with one process), but it is never guaranteed.
 
 ## 12. Screenshots of the GUI
 
-Real screenshots of the running application (Ubuntu, GNOME).
+Real screenshots of version 2.0 running on Ubuntu (GNOME, dark theme).
 
 **Figure 1: Boot splash screen**
 
 ![Boot splash screen](screenshots/01-splash.png)
 
-**Figure 2: Main menu with status line**
+**Figure 2: Main menu with the live dashboard**
 
-![Main menu with status line](screenshots/02-main-menu.png)
+![Main menu with the live dashboard](screenshots/02-main-menu.png)
 
-**Figure 3: File Management**
+**Figure 3: File Management: file table (Type, Name, Size, Modified)**
 
-![File Management](screenshots/03-file-management.png)
+![File Management: file table (Type, Name, Size, Modified)](screenshots/03-file-management.png)
 
-**Figure 4: Process Management**
+**Figure 4: Process Table (top 50 by CPU, with Filter)**
 
-![Process Management](screenshots/04-process-management.png)
+![Process Table (top 50 by CPU, with Filter)](screenshots/17-process-table.png)
 
-**Figure 5: System Information**
+**Figure 5: Process Management menu with the process summary**
+
+![Process Management menu with the process summary](screenshots/04-process-management.png)
+
+**Figure 6: Settings**
+
+![Settings](screenshots/16-settings.png)
+
+**Figure 7: System Information**
 
 ![System Information](screenshots/11-system-info.png)
 
-**Figure 6: Memory and Disk Information**
+**Figure 8: Memory and Disk Information**
 
 ![Memory and Disk Information](screenshots/12-memory-disk.png)
 
-**Figure 7: Command Execution**
+**Figure 9: Command Execution**
 
 ![Command Execution](screenshots/13-command-execution.png)
 
-**Figure 8: Activity Log**
+**Figure 10: Activity Log**
 
 ![Activity Log](screenshots/14-activity-log.png)
 
-**Figure 9: Exit / shutdown**
+**Figure 11: Exit confirmation**
 
-![Exit / shutdown](screenshots/15-exit.png)
+![Exit confirmation](screenshots/15-exit.png)
 
 ---
 
@@ -532,27 +617,27 @@ Real screenshots of the running application (Ubuntu, GNOME).
 
 These windows show the lab manual Example Data.
 
-**Figure 10: FCFS result with Gantt chart**
+**Figure 12: FCFS: colored Gantt chart**
 
-![FCFS result with Gantt chart](screenshots/05-fcfs-result.png)
+![FCFS: colored Gantt chart](screenshots/05-fcfs-result.png)
 
-**Figure 11: Round Robin result**
+**Figure 13: Round Robin (quantum 2): colored Gantt chart**
 
-![Round Robin result](screenshots/06-round-robin-result.png)
+![Round Robin (quantum 2): colored Gantt chart](screenshots/06-round-robin-result.png)
 
-**Figure 12: Compare All (CPU scheduling)**
+**Figure 14: Compare All (CPU scheduling)**
 
 ![Compare All (CPU scheduling)](screenshots/07-compare-scheduling.png)
 
-**Figure 13: Memory allocation result**
+**Figure 15: First Fit: colored memory blocks**
 
-![Memory allocation result](screenshots/08-memory-allocation.png)
+![First Fit: colored memory blocks](screenshots/08-memory-allocation.png)
 
-**Figure 14: Compare All (memory)**
+**Figure 16: Compare All (memory)**
 
 ![Compare All (memory)](screenshots/09-compare-memory.png)
 
-**Figure 15: Shared counter: race condition vs Lock**
+**Figure 17: Shared counter: race condition vs Lock**
 
 ![Shared counter: race condition vs Lock](screenshots/10-sync-counter.png)
 
@@ -584,6 +669,8 @@ These windows show the lab manual Example Data.
 | 20 | System / Memory and Disk Info | Open both modules | Correct values, usage bars | Pass |
 | 21 | Command Execution | Run all 6 commands | Output shown with the command name | Pass |
 | 22 | All modules | Press Cancel in every dialog | Back to the previous menu, no crash | Pass |
+| 23 | Settings | `settings.conf` with an unknown key, a bad value and `$(rm -rf x)` | Ignored, defaults kept, nothing runs | Pass |
+| 24 | v2.0 GUI | Dashboard, process/file tables, Gantt chart, memory picture, Settings | As described in section 8 | Pass |
 
 ---
 
@@ -613,7 +700,18 @@ These windows show the lab manual Example Data.
    together, so lost updates appear clearly with 4 processes and 50000
    increments.
 
-5. **Safe process termination.** Killing the wrong process could crash the
+5. **Default selected row.** Zenity 4 has no option to pre-select a row in
+   a normal list. A radio list can pre-select one, but then a double-click
+   no longer opens the option. The solution: `ui_table` returns the first
+   row when OK is pressed without a selection, and every list puts its most
+   sensible choice first.
+
+6. **Drawing charts in a dialog.** Zenity has no chart widget. The Gantt
+   chart and memory picture are built from colored text with Pango markup
+   (`<span background='...'>`) in a monospace font (`<tt>`), so a box that is
+   N characters wide really shows N time units.
+
+7. **Safe process termination.** Killing the wrong process could crash the
    desktop. The PID is checked step by step: positive number, not PID 1, not
    the simulator or its parent shell, exists, owned by the current user, not
    an essential system process. Only `kill` (SIGTERM) is used, never `kill -9`
@@ -626,7 +724,10 @@ These windows show the lab manual Example Data.
 The OS Simulator joins Bash, Zenity, Python 3 and Linux commands into one
 working application. It covers file management, process management, CPU
 scheduling, memory allocation, process synchronization, system information,
-memory and disk information and safe command execution. The scheduling and
+memory and disk information and safe command execution. Version 2.0 split
+the code into small modules with one design system, and added a live
+dashboard, process and file tables, colored Gantt charts and memory
+pictures, and a Settings menu. The scheduling and
 memory results match the lab manual examples, and the synchronization demo
 clearly shows a race condition and how a lock fixes it.
 

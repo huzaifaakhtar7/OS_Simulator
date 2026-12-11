@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="assets/logo.png" alt="OS Simulator logo" width="140">
+</p>
+
 # 🖥️ OS Simulator
 
-**A GUI Operating System Simulator for Ubuntu, built with Bash, Zenity, Python 3 and standard Linux commands.**
+**Version 2.0 · Premium Edition** — **A GUI Operating System Simulator for Ubuntu, built with Bash, Zenity, Python 3 and standard Linux commands.**
 
 ![Bash](https://img.shields.io/badge/Bash-5.x-4EAA25?logo=gnubash&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
@@ -14,19 +18,20 @@
 ## 📑 Table of Contents
 
 1. [📖 Overview](#overview)
-2. [✨ Features](#features)
-3. [🏗️ Architecture](#architecture)
-4. [🔄 How Bash talks to Python](#bash-python)
-5. [📂 Folder Structure](#folder-structure)
-6. [🧮 Algorithms Explained](#algorithms)
-7. [🛡️ Safety and Security Design](#safety)
-8. [⚙️ Requirements](#requirements)
-9. [🚀 Installation & Usage](#installation)
-10. [📸 Screenshots](#screenshots)
-11. [🧪 Testing](#testing)
-12. [📊 Lab Requirements Mapping](#lab-mapping)
-13. [👨‍💻 Author](#author)
-14. [📄 License / Academic Note](#license)
+2. [🆕 What's new in v2.0](#whats-new)
+3. [✨ Features](#features)
+4. [🏗️ Architecture](#architecture)
+5. [🔄 How Bash talks to Python](#bash-python)
+6. [📂 Folder Structure](#folder-structure)
+7. [🧮 Algorithms Explained](#algorithms)
+8. [🛡️ Safety and Security Design](#safety)
+9. [⚙️ Requirements](#requirements)
+10. [🚀 Installation & Usage](#installation)
+11. [📸 Screenshots](#screenshots)
+12. [🧪 Testing](#testing)
+13. [📊 Lab Requirements Mapping](#lab-mapping)
+14. [👨‍💻 Author](#author)
+15. [📄 License / Academic Note](#license)
 
 ---
 
@@ -46,7 +51,7 @@ system information.
 | **Semester** | Fall 2026 |
 | **University** | UIT University |
 | **Lab** | Lab 14 – Open-Ended Project |
-| **Version** | 1.0 |
+| **Version** | 2.0 (Premium Edition) |
 
 **Lab objective:** combine Bash scripting, a Zenity GUI and Python programs
 into one working OS simulator that covers file management, process
@@ -61,6 +66,26 @@ system information.
 
 ---
 
+<a id="whats-new"></a>
+## 🆕 What's new in v2.0
+
+| Area | New in v2.0 |
+|---|---|
+| 🧱 **Code structure** | The single big script is split into small modules in `lib/`. `os_simulator.sh` only starts the app and runs the main menu. |
+| 🎨 **Design system** | `lib/ui.sh` holds one color palette, one set of window sizes and all dialog helpers (`ui_menu`, `ui_table`, `ui_error`, `ui_confirm`, ...). No module calls `zenity` directly. |
+| 🌙 **Dark theme** | A dark look for the simulator's own windows only (system settings are not changed). Can be switched off in Settings. |
+| 📊 **Live dashboard** | Above the main menu: user, host, time, uptime, CPU load, RAM and disk bars (`▓▓▓▓▓░░░░░ 52%`) and the number of processes. |
+| 🧩 **Process table** | Top 50 processes by CPU in a real table (PID, User, CPU%, MEM%, Command) with a 🔍 Filter button. Terminate by **selecting** one of your own processes — no PID typing. |
+| 📁 **File table** | Files are shown and picked in a table (📄/📁, Name, Size, Modified). New: **📝 Write to File** (append text) and **ℹ️ File Info** (`stat`). |
+| 📈 **Colored Gantt chart** | Every process has its own color, box width = duration, IDLE in grey, times below; "📋 View Full Table" opens the text result. |
+| 🧠 **Memory picture** | Every block drawn as a bar: used part in the color of each process, free part in grey. |
+| ⏳ **Progress window** | A pulsating "Running <algorithm>..." window while any Python program runs. |
+| ⚙️ **Settings** | Dark theme, splash screen, notifications, default Round Robin quantum, confirm before exit — saved in `config/settings.conf`, read with a safe parser (never `source` or `eval`). |
+| ✅ **Default row** | In every list the first row is the default choice. |
+| 🖱️ **Desktop launcher** | `./install_launcher.sh` adds OS Simulator with its logo to the applications menu. |
+
+---
+
 <a id="features"></a>
 ## ✨ Features
 
@@ -68,40 +93,47 @@ system information.
 - Boot **splash screen** with a progress bar ("Loading kernel modules...", "Checking Python...", "Preparing workspace...", "Ready!").
 - **Welcome message** with a time-based greeting (Good Morning / Afternoon / Evening) and the user name.
 - Menu with **emoji icons** and a **description** for every module.
-- Live **status line**: user, host name, current time and RAM usage %.
-- Loops until the user chooses Exit.
+- Live **dashboard**: user, host name, time, uptime, CPU load, colored RAM and disk bars and the number of (running) processes.
+- Loops until the user chooses Exit. The first row is selected by default.
 
 ### 📁 File Management
-- Create File (`touch`), Display Files (`ls -l`), Read File (`cat`), Rename File (`mv`), Copy File (`cp`), Delete File (`rm`), Create Directory (`mkdir`), Delete Directory (`rmdir`).
+- Create File (`touch`), Display Files, Read File (`cat`), Rename File (`mv`), Copy File (`cp`), Delete File (`rm`), Create Directory (`mkdir`), Delete Directory (`rmdir`).
+- **Display Files** shows a table: Type (📄 file / 📁 folder), Name, Size, Modified, plus a "📋 ls -l" button for the classic view.
+- **📝 Write to File:** type text in an editable window; it is appended to the file (`>>`).
+- **ℹ️ File Info:** type, size, permissions, owner, last modified time (`stat`) and number of lines.
 - Works **only inside `workspace/`**.
-- Files and folders are chosen from a list; new names are validated.
+- Files and folders are chosen from the same table; new names are validated.
 - "Already exists" check before create / rename / copy.
 - Confirmation before every delete; a clear error if a directory is not empty.
 
-### ⚙️ Process Management
+### 🧩 Process Management
 - Summary line on top: **total, running, sleeping** processes.
-- View All Processes (`ps aux`).
+- **Process Table:** top 50 processes sorted by CPU in a table (PID, User, CPU%, MEM%, Command), with a **🔍 Filter** button (command or user name) and a "📋 ps aux" button for the full list.
 - Search Process by name (`pgrep -a`) and View Process ID (`pgrep`).
 - CPU and Memory Usage: top 20 by CPU (`ps --sort=-%cpu`) or a `top -b -n 1` snapshot.
 - 🔥 Top 5 CPU-hungry processes.
-- Terminate Process with `kill` (normal SIGTERM) after many safety checks and a confirmation.
+- **Terminate Process:** select one of **your own** processes in a table (no typing of PIDs), then the same safety checks and a confirmation before `kill` (normal SIGTERM).
 
 ### 🖥️ CPU Scheduling
 - **FCFS**, **SJF (non-preemptive)**, **Priority (non-preemptive)** and **Round Robin**.
 - 1–10 processes; one form per process (Arrival Time, Burst Time, and Priority when needed); Round Robin asks for the time quantum.
 - Shows PID, AT, BT, (PR), CT, TAT, WT, **Average TAT** and **Average WT**.
-- Text **Gantt chart** whose boxes are **proportional to the duration**, with **IDLE** boxes when the CPU waits.
+- **Colored Gantt chart** (Pango markup): every process has its own background color, box width = duration, **IDLE** in grey, times below. "📋 View Full Table" opens the full text result.
+- The text version (with a text Gantt chart) is always saved in `output/`.
+- Round Robin's time quantum box is pre-filled with the default from ⚙️ Settings.
+- A pulsating "Running ..." window is shown while the Python program runs.
 
 ### 🧠 Memory Allocation
 - **First Fit**, **Best Fit**, **Worst Fit**.
 - A block can hold several processes while it still has enough remaining space.
-- Shows the allocation table (process, size, block, status) and the remaining memory of every block.
+- **Colored block picture:** every block is a bar (longer bar = bigger block); the used part has the color of each process, the free part is grey; processes that did not fit are listed in red.
+- "📋 View Full Table" shows the allocation table (process, size, block, status) and the remaining memory of every block.
 
 ### 🔒 Process Synchronization
 - Several Python processes increment one **shared counter** (`multiprocessing.Value`).
 - Experiment 1 **without a lock** (race condition, updates are lost).
 - Experiment 2 **with a `multiprocessing.Lock`** (always correct).
-- A "please wait" progress bar while it runs.
+- A pulsating "Running ..." progress window while it runs.
 
 ### ℹ️ System Information
 - User name, host name, date and time, architecture (`uname -m`), uptime (`uptime -p`), `uname -a` and `uptime`.
@@ -141,10 +173,17 @@ system information.
 ### 🚪 Exit
 - Asks **"Are you sure you want to exit?"**, then shows a "Shutting down OS Simulator..." progress bar.
 
+### ⚙️ Settings
+- Saved in `config/settings.conf` as simple `KEY=value` lines (created automatically on the first start, not in git).
+- 🌙 Dark theme on/off · 🚀 Splash screen on/off · 🔔 Notifications on/off · 🔄 Default Round Robin quantum · 🚪 Confirm before exit on/off.
+- Select a row and press OK to change it; every change is saved at once.
+
 ### 🎨 Look and feel (Zenity only)
+- One design system (`lib/ui.sh`): same palette, window sizes, logo icon and title format ("OS Simulator · Module") everywhere.
+- Breadcrumb line ("🏠 Home › CPU Scheduling › FCFS") at the top of every window.
 - Colored messages with Pango markup: ✅ green success, ❌ red error, ⚠️ orange confirmation, ℹ️ blue information.
-- Desktop notification after every success (skipped silently if notifications do not work).
-- The same window sizes everywhere.
+- Dark theme for the simulator's own windows (can be switched off).
+- Desktop notification after every success (can be switched off; skipped silently if notifications do not work).
 
 ---
 
@@ -153,21 +192,24 @@ system information.
 
 ```mermaid
 flowchart LR
-    U(["👤 User"]) --> Z["🪟 Zenity GUI<br/>menus, forms, dialogs"]
-    Z --> B["🐚 Bash controller<br/>os_simulator.sh"]
+    U(["👤 User"]) --> Z["🪟 Zenity GUI<br/>menus, tables, forms, charts"]
+    Z --> UI["🎨 lib/ui.sh<br/>design system + dialog helpers"]
+    UI --> B["🐚 Bash modules<br/>os_simulator.sh + lib/*.sh"]
     B --> P["🐍 Python algorithms<br/>algorithms/*.py"]
-    B --> L["🐧 Linux commands<br/>ps, kill, free, df, ls ..."]
+    B --> L["🐧 Linux commands<br/>ps, kill, stat, free, df ..."]
+    B --> C[("config/settings.conf")]
     P --> O[("output/*.txt")]
     B --> G[("logs/activity.log")]
-    O --> R["🪟 Zenity result window<br/>text-info"]
+    O --> R["🪟 Gantt chart / memory picture<br/>+ full text table"]
     L --> R
     R --> U
 ```
 
 | Layer | Role |
 |---|---|
-| **Zenity GUI** | Shows every window: menus (`--list`), inputs (`--entry`, `--forms`), messages (`--info`, `--error`, `--question`), results (`--text-info`), progress bars and notifications. |
-| **Bash (`os_simulator.sh`)** | The controller. Runs the menu loops, validates all input, handles Cancel, applies the safety rules, calls Linux commands and Python programs, writes the activity log. |
+| **Zenity GUI** | Shows every window: menus and tables (`--list`), inputs (`--entry`, `--forms`, editable `--text-info`), messages and charts (`--info` with Pango markup, `--error`, `--question`), results (`--text-info`), progress windows and notifications. |
+| **`lib/ui.sh`** | The design system: palette, sizes, dark theme, logo, and every dialog helper. The only place that starts `zenity` (function `zen`). |
+| **Bash (`os_simulator.sh` + `lib/`)** | The controller. `os_simulator.sh` does the start-up checks, splash, Help, About, Exit and the main menu loop; each module lives in its own `lib/` file. Bash validates all input, handles Cancel, applies the safety rules, calls Linux commands and Python programs, and writes the activity log. |
 | **Python (`algorithms/`)** | Pure calculation: scheduling, memory allocation, synchronization and the comparisons. Reads numbers from `sys.argv` and prints a text table. |
 | **Linux commands** | Do the real work for files (`touch`, `cp`, `mv`, `rm` ...), processes (`ps`, `pgrep`, `top`, `kill`) and system information (`uname`, `free`, `df`, `du` ...). |
 
@@ -178,15 +220,19 @@ flowchart LR
 
 1. **Bash asks for input** with Zenity. `zenity --forms` returns all fields in one line separated by `|`, for example `0|5`.
 2. **Bash validates** every value with a regular expression (whole numbers, correct range). Bad input shows a red error and goes back to the menu.
-3. **Bash builds an argument list** (an array) and runs Python **directly**, without `eval` or `bash -c`. The output is saved in `output/`:
+3. **Bash builds an argument list** (an array) and runs Python **directly**, without `eval` or `bash -c`, while a pulsating "Running ..." window is shown. The output is saved in `output/`:
 
    ```bash
-   # os_simulator.sh - run_algorithm()
-   if python3 "algorithms/$file.py" "$@" > "$out_file" 2>&1; then
-       log_action "Ran $title with input: $*"
-       show_result "$title Result" "$out_file" "$file"
+   # lib/scheduling.sh - run_algorithm()
+   if ui_run_python "$module" "$name" "$out_file" "algorithms/$file.py" "$@"; then
+       log_action "Ran $name with input: $*"
+       case "$file" in
+           fcfs|sjf|priority|round_robin)  cpu_gantt_view "$name" "$out_file" "$file" ;;
+           first_fit|best_fit|worst_fit)   mem_block_view "$name" "$out_file" "$file" ;;
+           *) ui_result "$module" "$name" "$out_file" "$file" ;;
+       esac
    else
-       msg_error "$title Error" "$(cat "$out_file")"
+       ui_error "$module" "$name" "$(cat "$out_file")"
    fi
    ```
 
@@ -206,7 +252,7 @@ flowchart LR
        print_gantt(gantt)
    ```
 
-5. **Bash checks the exit code**: `0` → the result file is shown with `zenity --text-info` (with a 💾 Save Report button); `1` → the `Error: ...` text is shown with `zenity --error`.
+5. **Bash checks the exit code**: `0` → Bash reads the result file and draws the colored Gantt chart or memory picture (the full text table is one click away, with a 💾 Save Report button); `1` → the `Error: ...` text is shown with `zenity --error`.
 
 | Program | Arguments |
 |---|---|
@@ -224,7 +270,25 @@ flowchart LR
 
 ```
 OS_Simulator/
-├── os_simulator.sh              # main application: Zenity GUI + all modules (Bash)
+├── os_simulator.sh              # entry point: start-up checks, splash, main menu loop
+├── lib/                         # Bash modules (loaded by os_simulator.sh with "source")
+│   ├── ui.sh                    # design system: palette, sizes, dark theme, dialog helpers
+│   ├── log.sh                   # activity log and Save Report
+│   ├── files.sh                 # File Management (workspace/ only)
+│   ├── process.sh               # Process Management (table, filter, safe terminate)
+│   ├── scheduling.sh            # CPU Scheduling + colored Gantt chart
+│   ├── memory.sh                # Memory Allocation + colored block picture
+│   ├── sync.sh                  # Process Synchronization
+│   ├── sysinfo.sh               # System / Memory and Disk Info + main menu dashboard
+│   ├── commands.sh              # Command Execution (fixed safe commands)
+│   └── settings.sh              # ⚙️ Settings (safe key=value parser)
+├── assets/
+│   ├── logo.png                 # app logo (window icon, launcher icon)
+│   └── logo.svg                 # the same logo as a vector image
+├── config/
+│   └── settings.conf            # your settings, created on the first start (not in git)
+├── install_launcher.sh          # adds OS Simulator to the applications menu
+├── uninstall_launcher.sh        # removes the launcher again
 ├── zenity.sh                    # practice task: basic Zenity dialogs
 ├── algorithms/                  # Python programs (input via command-line arguments)
 │   ├── fcfs.py                  # First Come First Serve scheduling
@@ -247,7 +311,7 @@ OS_Simulator/
 │   └── screenshots/             # screenshots for this README
 ├── CLAUDE.md                    # project rules and coding guidelines
 ├── README.md                    # this file
-└── .gitignore                   # keeps output, logs and caches out of git
+└── .gitignore                   # keeps output, logs, settings and caches out of git
 ```
 
 ---
@@ -464,7 +528,7 @@ Result                  : Correct
 | 📁 **Workspace only** | File Management always builds the path as `workspace/<name>`; the user only types a plain name. |
 | ✍️ **Name validation** | A name must not be empty, contain `/`, `..` or `\|`, or start with `-` (`validate_name`). |
 | ⚠️ **Confirmations** | "Are you sure?" before deleting a file or directory, terminating a process, clearing the log and exiting. |
-| 🧍 **Own processes only** | The process owner (`ps -o user=`) must equal `whoami`. |
+| 🧍 **Own processes only** | Terminate shows only your own processes (`ps -u $(whoami)`), and the owner is checked again (`ps -o user=` must equal `whoami`). |
 | 🛡️ **Protected processes** | Never PID 1, never the simulator itself or its parent shell, never essential processes: `systemd*`, `gnome-shell`, `gnome-session*`, `Xorg`, `Xwayland`, `dbus-daemon`, `dbus-broker*`, `pulseaudio`, `pipewire*`, `wireplumber`, `sshd`, `login`. |
 | 🕊️ **Gentle kill** | Only `kill <pid>` (SIGTERM). Never `kill -9`. |
 | 📋 **Fixed command list** | Command Execution maps each menu choice to one fixed command with a `case` statement. |
@@ -472,6 +536,7 @@ Result                  : Correct
 | 🔢 **Input validation** | Numbers are checked with regular expressions and ranges in Bash, and checked again in Python. |
 | ↩️ **Cancel handling** | Every dialog handles Cancel / window close and goes back to the previous menu. |
 | 🔤 **Safe messages** | User text is escaped before it is put into Pango markup, so names like `a&b.txt` display correctly. |
+| ⚙️ **Safe settings file** | `config/settings.conf` is never run with `source` or `eval`. It is read line by line; only the 5 known keys with valid values (`on`/`off`, quantum 1–999) are used, everything else is ignored. |
 
 ---
 
@@ -500,6 +565,20 @@ chmod +x os_simulator.sh
 ./os_simulator.sh
 ```
 
+### 🖱️ Desktop launcher (optional)
+
+Add **OS Simulator** with its logo to the applications menu (only for your
+user, no `sudo`, nothing outside your home folder):
+
+```bash
+chmod +x install_launcher.sh uninstall_launcher.sh
+./install_launcher.sh      # creates ~/.local/share/applications/os-simulator.desktop
+```
+
+Then open the applications menu and search for **OS Simulator**. If you
+move the project folder, run `./install_launcher.sh` again. To remove the
+launcher: `./uninstall_launcher.sh` (asks for confirmation).
+
 The Python programs can also be run alone from a terminal:
 
 ```bash
@@ -512,20 +591,22 @@ python3 algorithms/sync_counter.py 4 50000
 ### 🎬 Quick Demo (with Example Data)
 
 1. Start the app: `./os_simulator.sh`.
-2. **CPU Scheduling** → **📘 Use Example Data** → **📊 Compare All** → see SJF marked as best.
-3. Click **💾 Save Report** → the saved file path is shown.
-4. **Memory Allocation** → **📘 Use Example Data** → **📊 Compare All** → Best Fit allocates 4 / 4.
-5. **Process Synchronization** → 4 processes, 50000 increments → without lock < 200000, with lock = 200000.
-6. Main menu → **📜 View Activity Log** → every step above is listed with its time.
-7. **🚪 Exit** → Yes → shutdown progress bar.
+2. **CPU Scheduling** → **📘 Use Example Data** → **1️⃣ FCFS** → colored Gantt chart → **📋 View Full Table**.
+3. **CPU Scheduling** → **📘 Use Example Data** → **📊 Compare All** → see SJF marked as best.
+4. Click **💾 Save Report** → the saved file path is shown.
+5. **Memory Allocation** → **📘 Use Example Data** → **🎯 Best Fit** → colored block picture; then **📊 Compare All** → Best Fit allocates 4 / 4.
+6. **Process Synchronization** → 4 processes, 50000 increments → without lock < 200000, with lock = 200000.
+7. Main menu → **📜 View Activity Log** → every step above is listed with its time.
+8. **⚙️ Settings** → switch the dark theme off and on.
+9. **🚪 Exit** → Yes → shutdown progress bar.
 
 ---
 
 <a id="screenshots"></a>
 ## 📸 Screenshots
 
-Real screenshots of the running app (Ubuntu, GNOME). The algorithm windows
-show the lab manual **Example Data**.
+Real screenshots of **v2.0** running on Ubuntu (GNOME, dark theme). The
+algorithm windows show the lab manual **Example Data**.
 
 > To update a screenshot, save the new image in `docs/screenshots/` with the
 > same file name. To take one in Ubuntu, press the **Print Screen** key, or
@@ -534,20 +615,22 @@ show the lab manual **Example Data**.
 | # | Screen | Screenshot |
 |---|---|---|
 | 1 | Boot splash screen | ![01-splash](docs/screenshots/01-splash.png) |
-| 2 | Main menu with status line | ![02-main-menu](docs/screenshots/02-main-menu.png) |
-| 3 | File Management | ![03-file-management](docs/screenshots/03-file-management.png) |
-| 4 | Process Management | ![04-process-management](docs/screenshots/04-process-management.png) |
-| 5 | FCFS result with Gantt chart | ![05-fcfs-result](docs/screenshots/05-fcfs-result.png) |
-| 6 | Round Robin result | ![06-round-robin-result](docs/screenshots/06-round-robin-result.png) |
+| 2 | Main menu with the live dashboard | ![02-main-menu](docs/screenshots/02-main-menu.png) |
+| 3 | File Management: file table (Type, Name, Size, Modified) | ![03-file-management](docs/screenshots/03-file-management.png) |
+| 4 | Process Management menu with the process summary | ![04-process-management](docs/screenshots/04-process-management.png) |
+| 5 | FCFS: colored Gantt chart | ![05-fcfs-result](docs/screenshots/05-fcfs-result.png) |
+| 6 | Round Robin (quantum 2): colored Gantt chart | ![06-round-robin-result](docs/screenshots/06-round-robin-result.png) |
 | 7 | Compare All (CPU scheduling) | ![07-compare-scheduling](docs/screenshots/07-compare-scheduling.png) |
-| 8 | Memory allocation result | ![08-memory-allocation](docs/screenshots/08-memory-allocation.png) |
+| 8 | First Fit: colored memory blocks | ![08-memory-allocation](docs/screenshots/08-memory-allocation.png) |
 | 9 | Compare All (memory) | ![09-compare-memory](docs/screenshots/09-compare-memory.png) |
 | 10 | Shared counter: race condition vs Lock | ![10-sync-counter](docs/screenshots/10-sync-counter.png) |
 | 11 | System Information | ![11-system-info](docs/screenshots/11-system-info.png) |
 | 12 | Memory and Disk Information | ![12-memory-disk](docs/screenshots/12-memory-disk.png) |
 | 13 | Command Execution | ![13-command-execution](docs/screenshots/13-command-execution.png) |
 | 14 | Activity Log | ![14-activity-log](docs/screenshots/14-activity-log.png) |
-| 15 | Exit / shutdown | ![15-exit](docs/screenshots/15-exit.png) |
+| 15 | Exit confirmation | ![15-exit](docs/screenshots/15-exit.png) |
+| 16 | Settings | ![16-settings](docs/screenshots/16-settings.png) |
+| 17 | Process Table (top 50 by CPU, with Filter) | ![17-process-table](docs/screenshots/17-process-table.png) |
 
 ---
 
@@ -571,6 +654,12 @@ input, and the Bash menus were tested with every option and with Cancel.
 | File Management | Delete a non-empty directory | ❌ "is not empty" | ✅ |
 | Process Management | View All / Search `bash` / PID of `bash` | Lists shown | ✅ |
 | Process Management | Terminate own `sleep 500 &` | Confirmation, then terminated | ✅ |
+| **v2.0** Main Menu | Dashboard | User, host, time, uptime, CPU load, RAM/disk bars, processes | ✅ |
+| **v2.0** Process Management | Process Table → 🔍 Filter `bash` | Only matching rows; empty filter shows all | ✅ |
+| **v2.0** Process Management | Terminate: select own `sleep 500` | Confirmation, then terminated | ✅ |
+| **v2.0** File Management | Write to File, then File Info | Text appended; size, permissions, time shown | ✅ |
+| **v2.0** CPU / Memory | Example data result | Colored Gantt chart / block picture, View Full Table works | ✅ |
+| **v2.0** Settings | Change every setting, restart | Values kept in `config/settings.conf` | ✅ |
 | CPU Scheduling | FCFS `3 0 5 0 3 0 2` | Avg TAT 7.67, Avg WT 4.33 | ✅ |
 | CPU Scheduling | SJF `3 0 5 0 3 0 2` | Avg TAT 5.67, Avg WT 2.33 | ✅ |
 | CPU Scheduling | Priority `3 0 5 2 0 3 1 0 2 3` | Avg TAT 7.00, Avg WT 3.67 | ✅ |
@@ -611,14 +700,14 @@ one is implemented.
 
 | # | Evaluation criterion | Marks | Where it is implemented |
 |---|---|:---:|---|
-| 1 | GUI Design and Navigation using Zenity | 10 | `os_simulator.sh`: main `while true` menu loop, every sub-menu loop, `status_line`, `show_splash`, `show_welcome`, `msg_success` / `msg_error` / `msg_info` / `ask_confirm`, `show_help`, `show_about`, `view_activity_log`, `confirm_exit`, `show_shutdown` |
-| 2 | File Management | 10 | `file_management`, `fm_create_file`, `fm_display_files`, `fm_read_file`, `fm_rename_file`, `fm_copy_file`, `fm_delete_file`, `fm_create_dir`, `fm_delete_dir`, `validate_name`, `pick_item` |
-| 3 | Process Management | 10 | `process_management`, `process_summary`, `pm_view_all`, `pm_search`, `pm_view_pid`, `pm_usage`, `pm_top5`, `pm_terminate` |
-| 4 | CPU Scheduling | 20 | `algorithms/fcfs.py`, `sjf.py`, `priority.py`, `round_robin.py`, `compare_scheduling.py`; Bash: `cpu_scheduling`, `cpu_run`, `cpu_ask_input`, `cpu_example_menu` |
-| 5 | Memory Allocation | 15 | `algorithms/first_fit.py`, `best_fit.py`, `worst_fit.py`, `compare_memory.py`; Bash: `memory_allocation`, `mem_run`, `ask_count`, `ask_sizes`, `mem_example_menu` |
-| 6 | Process Synchronization | 15 | `algorithms/sync_counter.py` (`multiprocessing.Value`, `Process`, `Lock`); Bash: `process_sync` |
-| 7 | System Information and Memory/Disk Information | 5 | `system_info`, `memory_disk_info`, `make_bar` |
-| 8 | Bash and Python Integration | 5 | `run_algorithm`, `show_result`, `save_report` (arguments through `sys.argv`, exit code 1 on error, output in `zenity --text-info`) |
+| 1 | GUI Design and Navigation using Zenity | 10 | `os_simulator.sh`: main `while true` menu loop, `show_splash`, `show_welcome`, `show_help`, `show_about`, `confirm_exit`, `show_shutdown`; `lib/ui.sh`: `ui_menu`, `ui_table`, `ui_success` / `ui_error` / `ui_info` / `ui_confirm`, `ui_bar`, `ui_visual`; `lib/sysinfo.sh`: `dashboard`; `lib/settings.sh`: `settings_menu`; `lib/log.sh`: `view_activity_log` |
+| 2 | File Management | 10 | `lib/files.sh`: `file_management`, `fm_create_file`, `fm_display_files`, `fm_read_file`, `fm_rename_file`, `fm_copy_file`, `fm_delete_file`, `fm_create_dir`, `fm_delete_dir`, `fm_write_file`, `fm_file_info`, `fm_rows`, `pick_item`, `validate_name` |
+| 3 | Process Management | 10 | `lib/process.sh`: `process_management`, `process_summary`, `pm_view_all` (table + filter), `pm_search`, `pm_view_pid`, `pm_usage`, `pm_top5`, `pm_terminate`, `pm_check_pid` |
+| 4 | CPU Scheduling | 20 | `algorithms/fcfs.py`, `sjf.py`, `priority.py`, `round_robin.py`, `compare_scheduling.py`; `lib/scheduling.sh`: `cpu_scheduling`, `cpu_run`, `cpu_ask_input`, `cpu_example_menu`, `cpu_gantt_markup`, `cpu_gantt_view` |
+| 5 | Memory Allocation | 15 | `algorithms/first_fit.py`, `best_fit.py`, `worst_fit.py`, `compare_memory.py`; `lib/memory.sh`: `memory_allocation`, `mem_run`, `ask_sizes`, `mem_example_menu`, `mem_block_markup`, `mem_block_view`; `ask_count` in `lib/ui.sh` |
+| 6 | Process Synchronization | 15 | `algorithms/sync_counter.py` (`multiprocessing.Value`, `Process`, `Lock`); `lib/sync.sh`: `process_sync` |
+| 7 | System Information and Memory/Disk Information | 5 | `lib/sysinfo.sh`: `system_info`, `memory_disk_info`, `make_bar`, `dashboard` |
+| 8 | Bash and Python Integration | 5 | `run_algorithm` (`lib/scheduling.sh`), `ui_run_python`, `ui_result` (`lib/ui.sh`), `save_report` (`lib/log.sh`) — arguments through `sys.argv`, exit code 1 on error, results in Zenity |
 | 9 | Project Report and Documentation | 5 | `README.md`, [`docs/Project_Report.md`](docs/Project_Report.md), comments in every function |
 | 10 | Project Demonstration and Viva | 5 | [Quick Demo](#installation) with Example Data; Command Execution (`command_execution`) and the safety rules are shown during the demo |
 | | **Total** | **100** | |
