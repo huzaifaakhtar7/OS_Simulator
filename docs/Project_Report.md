@@ -565,45 +565,51 @@ luck (for example with one process), but it is never guaranteed.
 
 ## 12. Screenshots of the GUI
 
-Real screenshots of the running application (Ubuntu, GNOME). They were
-taken with version 1.0; the v2.0 windows (dashboard, tables, colored charts,
-Settings) look different and new screenshots will be added later.
+Real screenshots of version 2.0 running on Ubuntu (GNOME, dark theme).
 
 **Figure 1: Boot splash screen**
 
 ![Boot splash screen](screenshots/01-splash.png)
 
-**Figure 2: Main menu with status line**
+**Figure 2: Main menu with the live dashboard**
 
-![Main menu with status line](screenshots/02-main-menu.png)
+![Main menu with the live dashboard](screenshots/02-main-menu.png)
 
-**Figure 3: File Management**
+**Figure 3: File Management: file table (Type, Name, Size, Modified)**
 
-![File Management](screenshots/03-file-management.png)
+![File Management: file table (Type, Name, Size, Modified)](screenshots/03-file-management.png)
 
-**Figure 4: Process Management**
+**Figure 4: Process Table (top 50 by CPU, with Filter)**
 
-![Process Management](screenshots/04-process-management.png)
+![Process Table (top 50 by CPU, with Filter)](screenshots/17-process-table.png)
 
-**Figure 5: System Information**
+**Figure 5: Process Management menu with the process summary**
+
+![Process Management menu with the process summary](screenshots/04-process-management.png)
+
+**Figure 6: Settings**
+
+![Settings](screenshots/16-settings.png)
+
+**Figure 7: System Information**
 
 ![System Information](screenshots/11-system-info.png)
 
-**Figure 6: Memory and Disk Information**
+**Figure 8: Memory and Disk Information**
 
 ![Memory and Disk Information](screenshots/12-memory-disk.png)
 
-**Figure 7: Command Execution**
+**Figure 9: Command Execution**
 
 ![Command Execution](screenshots/13-command-execution.png)
 
-**Figure 8: Activity Log**
+**Figure 10: Activity Log**
 
 ![Activity Log](screenshots/14-activity-log.png)
 
-**Figure 9: Exit / shutdown**
+**Figure 11: Exit confirmation**
 
-![Exit / shutdown](screenshots/15-exit.png)
+![Exit confirmation](screenshots/15-exit.png)
 
 ---
 
@@ -611,27 +617,27 @@ Settings) look different and new screenshots will be added later.
 
 These windows show the lab manual Example Data.
 
-**Figure 10: FCFS result with Gantt chart**
+**Figure 12: FCFS: colored Gantt chart**
 
-![FCFS result with Gantt chart](screenshots/05-fcfs-result.png)
+![FCFS: colored Gantt chart](screenshots/05-fcfs-result.png)
 
-**Figure 11: Round Robin result**
+**Figure 13: Round Robin (quantum 2): colored Gantt chart**
 
-![Round Robin result](screenshots/06-round-robin-result.png)
+![Round Robin (quantum 2): colored Gantt chart](screenshots/06-round-robin-result.png)
 
-**Figure 12: Compare All (CPU scheduling)**
+**Figure 14: Compare All (CPU scheduling)**
 
 ![Compare All (CPU scheduling)](screenshots/07-compare-scheduling.png)
 
-**Figure 13: Memory allocation result**
+**Figure 15: First Fit: colored memory blocks**
 
-![Memory allocation result](screenshots/08-memory-allocation.png)
+![First Fit: colored memory blocks](screenshots/08-memory-allocation.png)
 
-**Figure 14: Compare All (memory)**
+**Figure 16: Compare All (memory)**
 
 ![Compare All (memory)](screenshots/09-compare-memory.png)
 
-**Figure 15: Shared counter: race condition vs Lock**
+**Figure 17: Shared counter: race condition vs Lock**
 
 ![Shared counter: race condition vs Lock](screenshots/10-sync-counter.png)
 
@@ -664,7 +670,7 @@ These windows show the lab manual Example Data.
 | 21 | Command Execution | Run all 6 commands | Output shown with the command name | Pass |
 | 22 | All modules | Press Cancel in every dialog | Back to the previous menu, no crash | Pass |
 | 23 | Settings | `settings.conf` with an unknown key, a bad value and `$(rm -rf x)` | Ignored, defaults kept, nothing runs | Pass |
-| 24 | v2.0 GUI | Dashboard, process/file tables, Gantt chart, memory picture, Settings | As described in section 8 | To be tested by hand |
+| 24 | v2.0 GUI | Dashboard, process/file tables, Gantt chart, memory picture, Settings | As described in section 8 | Pass |
 
 ---
 

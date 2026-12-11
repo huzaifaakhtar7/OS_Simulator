@@ -605,12 +605,8 @@ python3 algorithms/sync_counter.py 4 50000
 <a id="screenshots"></a>
 ## 📸 Screenshots
 
-Real screenshots of the running app (Ubuntu, GNOME). The algorithm windows
-show the lab manual **Example Data**.
-
-> 📝 These screenshots were taken with **v1.0**. The v2.0 windows (dashboard,
-> tables, colored charts, Settings) look different; new screenshots will be
-> added later.
+Real screenshots of **v2.0** running on Ubuntu (GNOME, dark theme). The
+algorithm windows show the lab manual **Example Data**.
 
 > To update a screenshot, save the new image in `docs/screenshots/` with the
 > same file name. To take one in Ubuntu, press the **Print Screen** key, or
@@ -619,20 +615,22 @@ show the lab manual **Example Data**.
 | # | Screen | Screenshot |
 |---|---|---|
 | 1 | Boot splash screen | ![01-splash](docs/screenshots/01-splash.png) |
-| 2 | Main menu with status line | ![02-main-menu](docs/screenshots/02-main-menu.png) |
-| 3 | File Management | ![03-file-management](docs/screenshots/03-file-management.png) |
-| 4 | Process Management | ![04-process-management](docs/screenshots/04-process-management.png) |
-| 5 | FCFS result with Gantt chart | ![05-fcfs-result](docs/screenshots/05-fcfs-result.png) |
-| 6 | Round Robin result | ![06-round-robin-result](docs/screenshots/06-round-robin-result.png) |
+| 2 | Main menu with the live dashboard | ![02-main-menu](docs/screenshots/02-main-menu.png) |
+| 3 | File Management: file table (Type, Name, Size, Modified) | ![03-file-management](docs/screenshots/03-file-management.png) |
+| 4 | Process Management menu with the process summary | ![04-process-management](docs/screenshots/04-process-management.png) |
+| 5 | FCFS: colored Gantt chart | ![05-fcfs-result](docs/screenshots/05-fcfs-result.png) |
+| 6 | Round Robin (quantum 2): colored Gantt chart | ![06-round-robin-result](docs/screenshots/06-round-robin-result.png) |
 | 7 | Compare All (CPU scheduling) | ![07-compare-scheduling](docs/screenshots/07-compare-scheduling.png) |
-| 8 | Memory allocation result | ![08-memory-allocation](docs/screenshots/08-memory-allocation.png) |
+| 8 | First Fit: colored memory blocks | ![08-memory-allocation](docs/screenshots/08-memory-allocation.png) |
 | 9 | Compare All (memory) | ![09-compare-memory](docs/screenshots/09-compare-memory.png) |
 | 10 | Shared counter: race condition vs Lock | ![10-sync-counter](docs/screenshots/10-sync-counter.png) |
 | 11 | System Information | ![11-system-info](docs/screenshots/11-system-info.png) |
 | 12 | Memory and Disk Information | ![12-memory-disk](docs/screenshots/12-memory-disk.png) |
 | 13 | Command Execution | ![13-command-execution](docs/screenshots/13-command-execution.png) |
 | 14 | Activity Log | ![14-activity-log](docs/screenshots/14-activity-log.png) |
-| 15 | Exit / shutdown | ![15-exit](docs/screenshots/15-exit.png) |
+| 15 | Exit confirmation | ![15-exit](docs/screenshots/15-exit.png) |
+| 16 | Settings | ![16-settings](docs/screenshots/16-settings.png) |
+| 17 | Process Table (top 50 by CPU, with Filter) | ![17-process-table](docs/screenshots/17-process-table.png) |
 
 ---
 
@@ -656,12 +654,12 @@ input, and the Bash menus were tested with every option and with Cancel.
 | File Management | Delete a non-empty directory | ❌ "is not empty" | ✅ |
 | Process Management | View All / Search `bash` / PID of `bash` | Lists shown | ✅ |
 | Process Management | Terminate own `sleep 500 &` | Confirmation, then terminated | ✅ |
-| **v2.0** Main Menu | Dashboard | User, host, time, uptime, CPU load, RAM/disk bars, processes | ⏳ manual test |
-| **v2.0** Process Management | Process Table → 🔍 Filter `bash` | Only matching rows; empty filter shows all | ⏳ manual test |
-| **v2.0** Process Management | Terminate: select own `sleep 500` | Confirmation, then terminated | ⏳ manual test |
-| **v2.0** File Management | Write to File, then File Info | Text appended; size, permissions, time shown | ⏳ manual test |
-| **v2.0** CPU / Memory | Example data result | Colored Gantt chart / block picture, View Full Table works | ⏳ manual test |
-| **v2.0** Settings | Change every setting, restart | Values kept in `config/settings.conf` | ⏳ manual test |
+| **v2.0** Main Menu | Dashboard | User, host, time, uptime, CPU load, RAM/disk bars, processes | ✅ |
+| **v2.0** Process Management | Process Table → 🔍 Filter `bash` | Only matching rows; empty filter shows all | ✅ |
+| **v2.0** Process Management | Terminate: select own `sleep 500` | Confirmation, then terminated | ✅ |
+| **v2.0** File Management | Write to File, then File Info | Text appended; size, permissions, time shown | ✅ |
+| **v2.0** CPU / Memory | Example data result | Colored Gantt chart / block picture, View Full Table works | ✅ |
+| **v2.0** Settings | Change every setting, restart | Values kept in `config/settings.conf` | ✅ |
 | CPU Scheduling | FCFS `3 0 5 0 3 0 2` | Avg TAT 7.67, Avg WT 4.33 | ✅ |
 | CPU Scheduling | SJF `3 0 5 0 3 0 2` | Avg TAT 5.67, Avg WT 2.33 | ✅ |
 | CPU Scheduling | Priority `3 0 5 2 0 3 1 0 2 3` | Avg TAT 7.00, Avg WT 3.67 | ✅ |

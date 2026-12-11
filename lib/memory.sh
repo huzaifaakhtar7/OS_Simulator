@@ -94,7 +94,7 @@ mem_block_markup() {
             [ "$pwid" -lt $(( ${#p} + 2 )) ] && pwid=$(( ${#p} + 2 ))
             # Show the size too if there is enough room.
             if [ "$pwid" -ge $(( ${#p} + ${#size} + 3 )) ]; then
-                out+="$(ui_box "$p $size" "$pwid")"
+                out+="$(ui_box "$p $size" "$pwid" "$p")"
             else
                 out+="$(ui_box "$p" "$pwid")"
             fi

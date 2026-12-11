@@ -367,17 +367,20 @@ ui_color() {
     fi
 }
 
-# ui_box LABEL WIDTH
+# ui_box LABEL WIDTH [COLOR_KEY]
 # One colored box of WIDTH characters with LABEL in the middle.
+# The color comes from COLOR_KEY (e.g. "P1"); without it, from LABEL.
+# So the memory picture can show "P1 212" in the color of P1.
 # Process boxes have black text, grey (IDLE / free) boxes white text.
 ui_box() {
-    local label="$1" width="$2" left right box fg="#111111"
-    [ "$(ui_color "$label")" = "$C_IDLE" ] && fg="#ffffff"
+    local label="$1" width="$2" key="${3:-$1}" color left right box fg="#111111"
+    color=$(ui_color "$key")
+    [ "$color" = "$C_IDLE" ] && fg="#ffffff"
     left=$(( (width - ${#label}) / 2 ))
     right=$(( width - ${#label} - left ))
     # printf '%*s' N "" prints N spaces.
     printf -v box '%*s%s%*s' "$left" "" "$label" "$right" ""
-    printf '%s' "<span background='$(ui_color "$label")' foreground='$fg'><b>$box</b></span>"
+    printf '%s' "<span background='$color' foreground='$fg'><b>$box</b></span>"
 }
 
 # ui_run_python MODULE LABEL OUT_FILE SCRIPT ARGS...
