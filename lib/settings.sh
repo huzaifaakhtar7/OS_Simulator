@@ -21,6 +21,8 @@ SET_RR_QUANTUM="2"
 SET_CONFIRM_EXIT="on"
 
 # settings_apply: use the values (only the theme needs extra work).
+# UI_DARK is read by zen() in lib/ui.sh (shellcheck cannot see that).
+# shellcheck disable=SC2034
 settings_apply() {
     if [ "$SET_DARK_THEME" = "on" ]; then UI_DARK="yes"; else UI_DARK="no"; fi
 }

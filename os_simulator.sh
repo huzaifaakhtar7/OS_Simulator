@@ -239,7 +239,10 @@ show_welcome
 # numbers are always fresh. The first row is the default selection.
 # ---------------------------------------------------------------------
 while true; do
-    choice=$(ui_menu "Home" \
+    # "if ! choice=$(...)" runs the menu and checks its exit code at once:
+    # non-zero means Cancel or window closed. We treat that like Exit
+    # and ask for confirmation.
+    if ! choice=$(ui_menu "Home" \
         "$(ui_page "🖥️ OS Simulator" "Version $APP_VERSION · $APP_EDITION" "")\n$(dashboard)\n\n<b>Select a module:</b>" \
         1  "📁 File Management"          "Files table, write, info, copy, delete" \
         2  "🧩 Process Management"       "Process table, search and terminate" \
@@ -253,11 +256,7 @@ while true; do
         13 "⚙️ Settings"                 "Theme, splash, notifications, quantum" \
         11 "❓ Help"                     "How to use every module" \
         12 "ℹ️ About"                    "Project, course and student info" \
-        9  "🚪 Exit"                     "Shut down the simulator")
-
-    # $? = exit code of ui_menu. Non-zero means Cancel or window closed.
-    # In that case we treat it like Exit and ask for confirmation.
-    if [ $? -ne 0 ]; then
+        9  "🚪 Exit"                     "Shut down the simulator"); then
         confirm_exit
         continue        # user said No -> show the menu again
     fi

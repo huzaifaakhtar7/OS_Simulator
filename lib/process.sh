@@ -35,7 +35,7 @@ ask_process_name() {
 FILTER_LABEL="🔍 Filter"
 PSAUX_LABEL="📋 ps aux"
 pm_view_all() {
-    local page="Process Table" filter="" pid user cpu mem cmd choice rc subtitle
+    local page="Process Table" filter="" pid user cpu mem cmd choice subtitle
     local -a rows
     while true; do
         rows=()
@@ -68,15 +68,15 @@ pm_view_all() {
         choice=$(ui_table "$PM" "$(ui_page "📋 $page" "$subtitle" "$PM" "$page")" \
             "PID|User|CPU %|MEM %|Command" --ok-label="Close" \
             --extra-button="$FILTER_LABEL" --extra-button="$PSAUX_LABEL" "${rows[@]}")
-        rc=$?
+        # The extra buttons print their label; Close/Cancel end the loop.
         if [ "$choice" = "$FILTER_LABEL" ]; then
             # Empty filter = show everything again.
             filter=$(ui_entry "$PM" "$page" \
                 "Show only processes whose command or user contains (empty = all):" "$filter") || filter=""
         elif [ "$choice" = "$PSAUX_LABEL" ]; then
             ps aux | ui_text "$PM" "All Processes (ps aux)"
-        elif [ "$rc" -ne 0 ] || [ -n "$choice" ]; then
-            return              # Close, Cancel or window closed
+        else
+            return              # Close (rc 0), Cancel or window closed (rc 1)
         fi
     done
 }

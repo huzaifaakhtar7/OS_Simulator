@@ -17,6 +17,8 @@ DESKTOP_FILE="$DESKTOP_DIR/os-simulator.desktop"
 # The Exec line of a .desktop file treats  " ` $ \ %  as special
 # characters. To keep this script simple we do not escape them; we
 # just refuse such a folder name and explain why.
+# ('\' in the pattern is one backslash, as intended.)
+# shellcheck disable=SC1003
 case "$APP_DIR" in
     *'"'*|*'`'*|*'$'*|*'\'*|*'%'*)
         echo "Error: the project folder path contains one of  \" \` \$ \\ %"

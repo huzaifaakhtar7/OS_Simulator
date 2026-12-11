@@ -106,11 +106,7 @@ pick_item() {
     # 4 values per row, so number of rows = values / 4.
     choice=$(ui_table "$FM" "$(ui_page "$page" "Select one of the $(( ${#FM_ROWS[@]} / 4 )) $what:" "$FM" "$page")" \
         "Type|Name|Size|Modified" --print-column=2 "${FM_ROWS[@]}") || return 1   # Cancel
-
-    if [ -z "$choice" ]; then
-        ui_error "$FM" "$page" "Please select an item from the list."
-        return 1
-    fi
+    # "name|name" on double-click in some Zenity versions -> keep one.
     echo "${choice%%|*}"
 }
 
@@ -146,6 +142,8 @@ fm_display_files() {
         --extra-button="$LSL_LABEL" "${FM_ROWS[@]}")
     if [ "$choice" = "$LSL_LABEL" ]; then
         # ls -A lists everything except . and ..; -I hides .gitkeep.
+        # (ls is wanted here: the user asked for the classic ls -l view.)
+        # shellcheck disable=SC2012
         ls -lA -I .gitkeep "$WORKSPACE" | ui_text "$FM" "$page: ls -l"
     fi
 }

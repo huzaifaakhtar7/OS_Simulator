@@ -65,13 +65,15 @@ mem_block_markup() {
 
     while IFS= read -r line; do
         if [[ "$line" =~ ^P([0-9]+)\ +([0-9]+)\ +Block\ ([0-9]+) ]]; then
+            # The index of an array is calculated like $(( )), so
+            # BASH_REMATCH[3] (the block number) needs no "$".
             # bprocs[block] collects "P1:212 P3:112" for that block.
-            bprocs[${BASH_REMATCH[3]}]+="P${BASH_REMATCH[1]}:${BASH_REMATCH[2]} "
+            bprocs[BASH_REMATCH[3]]+="P${BASH_REMATCH[1]}:${BASH_REMATCH[2]} "
         elif [[ "$line" =~ ^P([0-9]+)\ +([0-9]+)\ +Not\ Allocated ]]; then
             missing+="P${BASH_REMATCH[1]} (${BASH_REMATCH[2]})  "
         elif [[ "$line" =~ ^([0-9]+)\ +([0-9]+)\ +([0-9]+)$ ]]; then
-            bsize[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
-            bfree[${BASH_REMATCH[1]}]=${BASH_REMATCH[3]}
+            bsize[BASH_REMATCH[1]]=${BASH_REMATCH[2]}
+            bfree[BASH_REMATCH[1]]=${BASH_REMATCH[3]}
             [ "${BASH_REMATCH[2]}" -gt "$max" ] && max=${BASH_REMATCH[2]}
         fi
     done < "$file"

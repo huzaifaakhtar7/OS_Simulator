@@ -268,8 +268,8 @@ ui_table() {
 
 # ui_menu MODULE TEXT  ID LABEL DESCRIPTION  ID LABEL DESCRIPTION ...
 # A menu with a hidden number column, an option and a description.
-# Prints the chosen ID ("" if OK was pressed with no row selected).
-# Returns 1 on Cancel or when the window is closed.
+# Prints the chosen ID (the first row's ID if OK was pressed with no
+# row selected, see ui_table). Returns 1 on Cancel or window closed.
 ui_menu() {
     local module="$1" text="$2" choice
     shift 2

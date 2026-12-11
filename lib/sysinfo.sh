@@ -113,8 +113,11 @@ dashboard() {
     # /proc/loadavg starts with the load of the last 1, 5 and 15 minutes;
     # "read -r load _" keeps only the first number.
     read -r load _ < /proc/loadavg
-    # ps -e = every process, stat= = only the state letter, no header.
+    # ps -e = every process; wc -l counts the lines = the processes.
     total=$(ps -e --no-headers | wc -l)
+    # stat= prints only the state (R = running); grep -c counts them.
+    # (pgrep cannot select by state, so ps + grep is right here.)
+    # shellcheck disable=SC2009
     running=$(ps -eo stat= | grep -c '^R')
 
     printf '%s' "👤 <b>$(escape_markup "$(whoami)")</b>   🖥️ <b>$(escape_markup "$(hostname)")</b>   🕒 <b>$(date '+%H:%M')</b>   ⏱️ Up <b>$(escape_markup "$up")</b>"
