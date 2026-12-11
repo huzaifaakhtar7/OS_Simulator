@@ -104,15 +104,17 @@ cpu_gantt_markup() {
 }
 
 cpu_gantt_view() {
-    local name="$1" file="$2" report="$3" chart averages
+    local name="$1" file="$2" report="$3" chart avg_tat avg_wt
     if ! chart=$(cpu_gantt_markup "$file"); then
         ui_result "$CS" "$name" "$file" "$report"    # no chart: just the table
         return
     fi
-    # The two "Average ..." lines of the result, joined with spaces.
-    averages=$(grep '^Average' "$file" | tr '\n' ' ')
+    # The two "Average ..." lines of the result. tr -s ' ' squeezes the
+    # extra spaces ("Average WT  = 4.33" -> "Average WT = 4.33").
+    avg_tat=$(grep '^Average TAT' "$file" | tr -s ' ')
+    avg_wt=$(grep '^Average WT' "$file" | tr -s ' ')
     ui_visual "$CS" "$name" \
-        "$(ui_header "📊 $name · Gantt Chart" "Box width = burst duration · grey = CPU idle")\n\n$chart\n\n<b>$(escape_markup "$averages")</b>\n<span foreground='$C_MUTED'>Text result saved in $file</span>" \
+        "$(ui_header "📊 $name · Gantt Chart" "Box width = burst duration · grey = CPU idle")\n\n$chart\n\n<b>$(escape_markup "$avg_tat")</b>        <b>$(escape_markup "$avg_wt")</b>\n<span foreground='$C_MUTED'>Text result saved in $file</span>" \
         "$file" "$report"
 }
 

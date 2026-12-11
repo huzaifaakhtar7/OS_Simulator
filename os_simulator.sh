@@ -237,6 +237,9 @@ show_welcome
 # Help (11) and About (12) are shown above it. The dashboard (user,
 # time, CPU, RAM, disk, processes) is built again every time, so the
 # numbers are always fresh. The first row is the default selection.
+# --height=MAIN_MENU_H comes after the normal menu height in the zenity
+# command, and zenity uses the LAST value, so only this window is taller
+# (all 13 options fit without scrolling).
 # ---------------------------------------------------------------------
 while true; do
     # "if ! choice=$(...)" runs the menu and checks its exit code at once:
@@ -244,6 +247,7 @@ while true; do
     # and ask for confirmation.
     if ! choice=$(ui_menu "Home" \
         "$(ui_page "🖥️ OS Simulator" "Version $APP_VERSION · $APP_EDITION" "")\n$(dashboard)\n\n<b>Select a module:</b>" \
+        --height="$MAIN_MENU_H" \
         1  "📁 File Management"          "Files table, write, info, copy, delete" \
         2  "🧩 Process Management"       "Process table, search and terminate" \
         3  "🖥️ CPU Scheduling"           "FCFS, SJF, Priority and Round Robin" \

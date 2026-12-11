@@ -39,6 +39,9 @@ PROC_COLORS=("#7cb7ff" "#7ee2a8" "#ffd166" "#ff9f7a" "#c3a6ff"
 MSG_W=500                    # info / error / warning / question / progress
 FORM_W=500                   # entry and forms
 MENU_W=720; MENU_H=640       # menus and lists
+# MAIN_MENU_H is used in os_simulator.sh (shellcheck cannot see that).
+# shellcheck disable=SC2034
+MAIN_MENU_H=720              # main menu: dashboard + 13 options, no scrolling
 TEXT_W=960; TEXT_H=600       # text (output) windows
 MONO_FONT="Monospace 10"     # keeps the columns of tables straight
 
