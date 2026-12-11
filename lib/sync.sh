@@ -30,21 +30,13 @@ process_sync() {
         return
     fi
 
-    # Run Python while a pulsating progress window is shown.
-    # The group { ... } writes nothing to the pipe while Python runs,
-    # then "echo 100" tells zenity we are done and it closes itself.
-    # The exit code of Python is saved in a small file, because the
-    # group runs in a pipeline (a sub-shell) and cannot set our variables.
-    {
-        python3 algorithms/sync_counter.py "$n_proc" "$n_inc" > "$out_file" 2>&1
-        echo $? > output/sync_status.txt
-        echo 100
-    } | ui_progress "$PS_MOD" "Running $n_proc processes, please wait..." --pulsate
+    # Run Python while a pulsating "Running ..." window is shown
+    # (ui_run_python in lib/ui.sh). It returns Python's exit code.
+    ui_run_python "$PS_MOD" "Shared Counter ($n_proc processes)" "$out_file" \
+        algorithms/sync_counter.py "$n_proc" "$n_inc"
+    rc=$?
 
-    rc=$(cat output/sync_status.txt 2>/dev/null)
-    rm -f output/sync_status.txt
-
-    if [ "$rc" = "0" ]; then
+    if [ "$rc" -eq 0 ]; then
         log_action "Ran Process Synchronization with $n_proc processes, $n_inc increments"
         ui_result "$PS_MOD" "Shared Counter Result" "$out_file" "sync"
     else

@@ -4,7 +4,7 @@
 #
 #   system_info      : user, host, date, architecture, kernel, uptime
 #   memory_disk_info : RAM and disk usage bars, free -h, df -h, du -sh
-#   status_line      : one line (user, host, time, RAM) for the main menu
+#   dashboard        : live status panel shown above the main menu
 # =====================================================================
 
 # ---------------------------------------------------------------------
@@ -62,8 +62,7 @@ memory_disk_info() {
     local total used avail ram_pct disk_pct
 
     ram_pct=$(ram_percent)
-    # Disk used in percent of "/": df prints e.g. " 41%"; tr keeps only digits.
-    disk_pct=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
+    disk_pct=$(disk_percent)
 
     # awk finds the line starting with "Mem:" and prints one column.
     total=$(free -h | awk '/^Mem:/ {print $2}')
@@ -95,8 +94,30 @@ memory_disk_info() {
     } | ui_text "Memory and Disk Info" ""
 }
 
-# status_line
-# One line of markup for the main menu: user, host, time and RAM usage.
-status_line() {
-    printf '%s' "👤 <b>$(escape_markup "$(whoami)")</b>   🖥️ <b>$(escape_markup "$(hostname)")</b>   🕒 <b>$(date '+%H:%M')</b>   🧠 RAM <b>$(ram_percent)%</b>"
+# disk_percent: used space of "/" in percent. df prints e.g. " 41%";
+# tr -dc '0-9' deletes everything except the digits.
+disk_percent() {
+    df --output=pcent / | tail -n 1 | tr -dc '0-9'
+}
+
+# dashboard
+# The live panel above the main menu (Pango markup), built again every
+# time the menu is shown, so all numbers are fresh:
+#   line 1: user, host, time, uptime
+#   line 2: CPU load, number of processes (and how many are running)
+#   line 3: RAM bar and disk bar, e.g. ▓▓▓▓▓░░░░░ 52%
+dashboard() {
+    local up load total running
+    # uptime -p prints "up 2 hours, 5 minutes"; we drop the "up ".
+    up=$(uptime -p | sed 's/^up //')
+    # /proc/loadavg starts with the load of the last 1, 5 and 15 minutes;
+    # "read -r load _" keeps only the first number.
+    read -r load _ < /proc/loadavg
+    # ps -e = every process, stat= = only the state letter, no header.
+    total=$(ps -e --no-headers | wc -l)
+    running=$(ps -eo stat= | grep -c '^R')
+
+    printf '%s' "👤 <b>$(escape_markup "$(whoami)")</b>   🖥️ <b>$(escape_markup "$(hostname)")</b>   🕒 <b>$(date '+%H:%M')</b>   ⏱️ Up <b>$(escape_markup "$up")</b>"
+    printf '%s' "\n⚡ CPU load <b>$load</b>   ⚙️ Processes <b>$total</b> (<span foreground='$C_SUCCESS'><b>$running</b> running</span>)"
+    printf '%s' "\n🧠 RAM  $(ui_bar "$(ram_percent)")      💾 Disk  $(ui_bar "$(disk_percent)")"
 }

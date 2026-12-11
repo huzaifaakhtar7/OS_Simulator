@@ -27,9 +27,58 @@ ask_process_name() {
     echo "$name"
 }
 
-# ----- 1. View All Processes (ps aux) -----
+# ----- 1. Process Table (top 50 by CPU, with a search filter) -----
+# Shows PID, User, CPU%, MEM%, Command in a real table. The button
+# "🔍 Filter" asks for a word; then only rows whose command or user
+# contains it are shown (upper/lower case does not matter).
+# "📋 ps aux" shows the full old text list.
+FILTER_LABEL="🔍 Filter"
+PSAUX_LABEL="📋 ps aux"
 pm_view_all() {
-    ps aux | ui_text "$PM" "All Processes (ps aux)"
+    local page="Process Table" filter="" pid user cpu mem cmd choice rc subtitle
+    local -a rows
+    while true; do
+        rows=()
+        # "=" after each field hides the header. user:32 = do not cut
+        # long names. Sorted by CPU (highest first). Command is last, so
+        # "read" puts the whole rest (also spaces) into cmd.
+        while read -r pid user cpu mem cmd; do
+            # ${x,,} = lower case. The filter is in quotes, so * or ?
+            # inside it are normal characters, not patterns.
+            if [ -z "$filter" ] || [[ "${cmd,,}" == *"${filter,,}"* ]] \
+                               || [[ "${user,,}" == *"${filter,,}"* ]]; then
+                rows+=("$pid" "$user" "$cpu" "$mem" "$cmd")
+            fi
+        done < <(ps -eo pid=,user:32=,%cpu=,%mem=,comm= --sort=-%cpu)
+
+        # Keep only the top 50 rows (5 values per row).
+        rows=("${rows[@]:0:250}")
+
+        if [ -n "$filter" ]; then
+            subtitle="Filter: <b>$(escape_markup "$filter")</b>   ($(( ${#rows[@]} / 5 )) shown)"
+        else
+            subtitle="Top 50 processes, sorted by CPU usage"
+        fi
+        if [ ${#rows[@]} -eq 0 ]; then
+            ui_info "$PM" "$page" "No process matches \"$filter\"."
+            filter=""
+            continue
+        fi
+
+        choice=$(ui_table "$PM" "$(ui_page "📋 $page" "$subtitle" "$PM" "$page")" \
+            "PID|User|CPU %|MEM %|Command" --ok-label="Close" \
+            --extra-button="$FILTER_LABEL" --extra-button="$PSAUX_LABEL" "${rows[@]}")
+        rc=$?
+        if [ "$choice" = "$FILTER_LABEL" ]; then
+            # Empty filter = show everything again.
+            filter=$(ui_entry "$PM" "$page" \
+                "Show only processes whose command or user contains (empty = all):" "$filter") || filter=""
+        elif [ "$choice" = "$PSAUX_LABEL" ]; then
+            ps aux | ui_text "$PM" "All Processes (ps aux)"
+        elif [ "$rc" -ne 0 ] || [ -n "$choice" ]; then
+            return              # Close, Cancel or window closed
+        fi
+    done
 }
 
 # ----- 2. Search Process (pgrep -a) -----
@@ -84,45 +133,43 @@ pm_top5() {
         | ui_text "$PM" "Top 5 CPU-hungry Processes"
 }
 
-# ----- 6. Terminate Process (kill = SIGTERM) -----
-pm_terminate() {
-    local page="Terminate Process" pid owner pname me
-    pid=$(ui_entry "$PM" "$page" "Enter the PID to terminate:") || return
-
+# pm_check_pid PAGE PID
+# All safety checks before a process may be terminated. Shows an error
+# and returns 1 if the PID must NOT be killed, returns 0 if it is safe.
+pm_check_pid() {
+    local page="$1" pid="$2" owner pname
     # Check 1: positive whole number (no 0, no minus, no letters).
     # ${#pid} -gt 7: a PID never has more than 7 digits, and a huge
     # number would break the "-eq" tests below.
     if ! [[ "$pid" =~ ^[1-9][0-9]*$ ]] || [ ${#pid} -gt 7 ]; then
         ui_error "$PM" "$page" "PID must be a positive number."
-        return
+        return 1
     fi
     # Check 2: PID 1 is init/systemd - the most important process.
     if [ "$pid" -eq 1 ]; then
         ui_error "$PM" "$page" "PID 1 is the init process. It cannot be terminated."
-        return
+        return 1
     fi
     # Check 3: not this simulator ($$) and not its parent ($PPID, the terminal shell).
     if [ "$pid" -eq $$ ] || [ "$pid" -eq "$PPID" ]; then
         ui_error "$PM" "$page" "You cannot terminate the OS Simulator itself."
-        return
+        return 1
     fi
-    # Check 4: process must exist. ps -p returns non-zero if it does not.
+    # Check 4: process must still exist (it may have ended meanwhile).
     if ! ps -p "$pid" > /dev/null 2>&1; then
         ui_error "$PM" "$page" "No process exists with PID $pid."
-        return
+        return 1
     fi
-
     # Read the owner and the name. "=" after the field hides the header,
     # user:32 stops ps from cutting long user names. tr removes spaces.
     owner=$(ps -o user:32= -p "$pid" | tr -d ' ')
     pname=$(ps -o comm= -p "$pid")
-    me=$(whoami)
 
     # Check 5: only the current user's own processes.
-    if [ "$owner" != "$me" ]; then
+    if [ "$owner" != "$(whoami)" ]; then
         ui_error "$PM" "$page" \
             "Process $pid ($pname) belongs to user \"$owner\".\nYou can only terminate your own processes."
-        return
+        return 1
     fi
     # Check 6: essential desktop/system processes are protected.
     # The "*" patterns also match longer names (e.g. gnome-session-binary).
@@ -131,8 +178,40 @@ pm_terminate() {
         pulseaudio|pipewire*|wireplumber|sshd|login)
             ui_error "$PM" "$page" \
                 "\"$pname\" is an essential system process.\nIt cannot be terminated."
-            return ;;
+            return 1 ;;
     esac
+    return 0
+}
+
+# ----- 6. Terminate Process (kill = SIGTERM) -----
+# The user SELECTS one of his/her own processes in a table (no typing
+# of PIDs). ps -u = only processes of this user. The simulator itself
+# and its parent shell are not even shown. The chosen PID still goes
+# through all the checks in pm_check_pid, then a confirmation.
+pm_terminate() {
+    local page="Terminate Process" me pid cpu mem cmd pname
+    local -a rows
+    me=$(whoami)
+
+    while read -r pid cpu mem cmd; do
+        if [ "$pid" -eq $$ ] || [ "$pid" -eq "$PPID" ]; then
+            continue                      # skip the simulator and its shell
+        fi
+        rows+=("$pid" "$cpu" "$mem" "$cmd")
+    done < <(ps -u "$me" -o pid=,%cpu=,%mem=,comm= --sort=-%cpu)
+
+    if [ ${#rows[@]} -eq 0 ]; then
+        ui_info "$PM" "$page" "You have no processes that can be terminated."
+        return
+    fi
+
+    pid=$(ui_table "$PM" \
+        "$(ui_page "⛔ $page" "Select one of YOUR processes (sorted by CPU usage)\nOnly SIGTERM is sent, after a confirmation" "$PM" "$page")" \
+        "PID|CPU %|MEM %|Command" --ok-label="Terminate…" "${rows[@]}") || return   # Cancel
+    pid="${pid%%|*}"                      # "1234|1234" on double-click -> "1234"
+
+    pm_check_pid "$page" "$pid" || return
+    pname=$(ps -o comm= -p "$pid")
 
     # Confirmation. No / Cancel -> nothing is killed.
     ui_confirm "$PM" "$page" \
@@ -170,13 +249,13 @@ process_management() {
     local choice
     while true; do
         # The summary is built again every time, so the numbers are fresh.
-        choice=$(ui_menu "$PM" "$(ui_page "⚙️ Process Management" "$(process_summary)" "$PM")" \
-            1 "📋 View All Processes"          "Every process on the system (ps aux)" \
+        choice=$(ui_menu "$PM" "$(ui_page "🧩 Process Management" "$(process_summary)" "$PM")" \
+            1 "📋 Process Table"               "Top 50 by CPU, with a search filter" \
             2 "🔍 Search Process"              "Find processes by name (pgrep -a)" \
             3 "🆔 View Process ID"             "Show the PIDs of a name (pgrep)" \
             4 "📊 CPU and Memory Usage"        "Sorted ps list or a top snapshot" \
             5 "🔥 Top 5 CPU-hungry Processes"  "The 5 busiest processes right now" \
-            6 "⛔ Terminate Process"           "Stop one of YOUR processes (SIGTERM)" \
+            6 "⛔ Terminate Process"           "Select one of YOUR processes to stop" \
             7 "🔙 Back to Main Menu"           "") || return     # Cancel -> main menu
 
         case "$choice" in

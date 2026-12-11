@@ -3,7 +3,8 @@
 # lib/files.sh - Module 2: File Management (sourced, not run).
 #
 # Create, display, read, rename, copy and delete files, and create and
-# delete directories, using touch, ls, cat, mv, cp, rm, mkdir, rmdir.
+# delete directories, write to files and show file info, using touch,
+# ls, cat, mv, cp, rm, mkdir, rmdir, find and stat.
 # Everything works ONLY inside the workspace/ folder: the user types a
 # plain name (like notes.txt) and we always build "$WORKSPACE/name".
 # =====================================================================
@@ -59,28 +60,52 @@ ask_name() {
     echo "$name"
 }
 
+# fm_rows TYPE
+# Fills the global array FM_ROWS with the table rows of workspace/:
+#   Type (📄 file / 📁 folder) | Name | Size | Modified
+# TYPE is "f" (files only), "d" (directories only) or "all".
+# find prints one line per item: type, size in bytes, date, name,
+# separated by TABs (\t). The name is last, so "read" keeps any spaces
+# in it. ! -name .gitkeep hides the placeholder file that git needs.
+FM_ROWS=()
+fm_rows() {
+    local type="$1" kind bytes when name size icon
+    local -a filter=()
+    [ "$type" != "all" ] && filter=(-type "$type")
+    FM_ROWS=()
+    while IFS=$'\t' read -r kind bytes when name; do
+        if [ "$kind" = "d" ]; then
+            icon="📁"
+            # For a folder we show how many items are inside it.
+            size="$(find "$WORKSPACE/$name" -mindepth 1 -maxdepth 1 | wc -l) items"
+        else
+            icon="📄"
+            # numfmt turns 2048 into 2.0KB (easier to read).
+            size=$(numfmt --to=iec --suffix=B "$bytes")
+        fi
+        FM_ROWS+=("$icon" "$name" "$size" "$when")
+    done < <(find "$WORKSPACE" -mindepth 1 -maxdepth 1 "${filter[@]}" ! -name .gitkeep \
+                 -printf '%y\t%s\t%TY-%Tm-%Td %TH:%TM\t%f\n' | sort -t $'\t' -k4)
+}
+
 # pick_item TYPE PAGE
 # TYPE is "f" (files) or "d" (directories).
-# Shows the matching items of workspace/ and prints the chosen name.
-# Returns 1 if nothing is there, Cancel is pressed, or no row is chosen.
+# Shows the matching items of workspace/ in a table (Type, Name, Size,
+# Modified) and prints the chosen NAME (--print-column=2). The first
+# row is selected by default. Returns 1 if nothing is there, or Cancel.
 pick_item() {
-    local type="$1" page="$2" items choice what="files"
+    local type="$1" page="$2" choice what="files"
     [ "$type" = "d" ] && what="directories"
 
-    # find: only direct children of workspace (-mindepth/-maxdepth 1),
-    # only the given type, print just the name (%f). sort = A to Z.
-    # ! -name .gitkeep hides the empty placeholder file that git needs.
-    # mapfile puts each line into one element of the "items" array.
-    mapfile -t items < <(find "$WORKSPACE" -mindepth 1 -maxdepth 1 -type "$type" \
-        ! -name .gitkeep -printf '%f\n' | sort)
-
-    if [ ${#items[@]} -eq 0 ]; then
+    fm_rows "$type"
+    if [ ${#FM_ROWS[@]} -eq 0 ]; then
         ui_info "$FM" "$page" "No $what found in workspace."
         return 1
     fi
 
-    choice=$(ui_table "$FM" "$(ui_page "$page" "Select one of the ${#items[@]} $what:" "$FM" "$page")" \
-        "Name" "${items[@]}") || return 1                  # Cancel
+    # 4 values per row, so number of rows = values / 4.
+    choice=$(ui_table "$FM" "$(ui_page "$page" "Select one of the $(( ${#FM_ROWS[@]} / 4 )) $what:" "$FM" "$page")" \
+        "Type|Name|Size|Modified" --print-column=2 "${FM_ROWS[@]}") || return 1   # Cancel
 
     if [ -z "$choice" ]; then
         ui_error "$FM" "$page" "Please select an item from the list."
@@ -105,15 +130,62 @@ fm_create_file() {
     fi
 }
 
-# ----- 2. Display Files (ls -l) -----
+# ----- 2. Display Files (table + ls -l) -----
+# Shows everything in workspace/ as a table. The button "📋 ls -l"
+# shows the classic ls -l text list (with permissions and owner).
+LSL_LABEL="📋 ls -l"
 fm_display_files() {
-    # ls -A lists everything (also hidden files) except . and ..
-    # -I .gitkeep ignores the empty placeholder file that git needs.
-    if [ -z "$(ls -A -I .gitkeep "$WORKSPACE")" ]; then
-        ui_info "$FM" "Display Files" "workspace is empty"
+    local page="Display Files" choice
+    fm_rows all
+    if [ ${#FM_ROWS[@]} -eq 0 ]; then
+        ui_info "$FM" "$page" "workspace is empty"
         return
     fi
-    ls -lA -I .gitkeep "$WORKSPACE" | ui_text "$FM" "Display Files"
+    choice=$(ui_table "$FM" "$(ui_page "📂 $page" "$(( ${#FM_ROWS[@]} / 4 )) item(s) in <b>workspace/</b>" "$FM" "$page")" \
+        "Type|Name|Size|Modified" --print-column=2 --ok-label="Close" \
+        --extra-button="$LSL_LABEL" "${FM_ROWS[@]}")
+    if [ "$choice" = "$LSL_LABEL" ]; then
+        # ls -A lists everything except . and ..; -I hides .gitkeep.
+        ls -lA -I .gitkeep "$WORKSPACE" | ui_text "$FM" "$page: ls -l"
+    fi
+}
+
+# ----- 9. Write to File (append with >>) -----
+# The user types text in an editable window; it is ADDED to the end of
+# the file (">>"), the old content stays.
+fm_write_file() {
+    local page="Write to File" name text
+    name=$(pick_item f "$page") || return
+    text=$(ui_editor "$FM" "$page: $name") || return       # Cancel
+
+    if [ -z "$text" ]; then
+        ui_error "$FM" "$page" "Nothing was typed, so nothing was written."
+        return
+    fi
+    # $( ) removes the last newline, so printf adds one back.
+    if printf '%s\n' "$text" >> "$WORKSPACE/$name"; then
+        ui_success "$FM" "$page" "Text appended to \"$name\" successfully."
+    else
+        ui_error "$FM" "$page" "Could not write to \"$name\"."
+    fi
+}
+
+# ----- 10. File Info (stat) -----
+# stat -c FORMAT prints only what we ask for:
+#   %F type  %s size in bytes  %A permissions (rwx)  %a (octal)
+#   %U owner  %y last modified time
+fm_file_info() {
+    local page="File Info" name f
+    name=$(pick_item f "$page") || return
+    f="$WORKSPACE/$name"
+    ui_info "$FM" "$page" "📄 $name
+
+Type          : $(stat -c '%F' "$f")
+Size          : $(stat -c '%s' "$f") bytes ($(numfmt --to=iec --suffix=B "$(stat -c '%s' "$f")"))
+Permissions   : $(stat -c '%A (%a)' "$f")
+Owner         : $(stat -c '%U' "$f")
+Last modified : $(stat -c '%y' "$f" | cut -d. -f1)
+Lines         : $(wc -l < "$f")"
 }
 
 # ----- 3. Read File (cat) -----
@@ -222,13 +294,15 @@ file_management() {
         choice=$(ui_menu "$FM" \
             "$(ui_page "📁 File Management" "Everything happens inside the <b>workspace/</b> folder" "$FM")" \
             1 "📄 Create File"         "Make a new empty file (touch)" \
-            2 "📂 Display Files"       "List everything in workspace (ls -l)" \
+            2 "📂 Display Files"       "Table of everything in workspace" \
             3 "📖 Read File"           "Show the content of a file (cat)" \
             4 "✏️ Rename File"          "Give a file a new name (mv)" \
             5 "📋 Copy File"           "Make a copy of a file (cp)" \
             6 "🗑️ Delete File"          "Remove a file, after confirmation (rm)" \
             7 "📁 Create Directory"    "Make a new folder (mkdir)" \
             8 "🗂️ Delete Directory"     "Remove an empty folder (rmdir)" \
+            10 "📝 Write to File"      "Append typed text to a file (>>)" \
+            11 "ℹ️ File Info"           "Size, permissions, modified time (stat)" \
             9 "🔙 Back to Main Menu"   "") || return          # Cancel -> main menu
 
         case "$choice" in
@@ -240,6 +314,8 @@ file_management() {
             6) fm_delete_file ;;
             7) fm_create_dir ;;
             8) fm_delete_dir ;;
+            10) fm_write_file ;;
+            11) fm_file_info ;;
             9) return ;;
             *) ui_error "$FM" "" "Please select an option from the list." ;;
         esac

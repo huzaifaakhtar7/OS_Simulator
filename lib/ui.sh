@@ -11,7 +11,8 @@
 # and the helper functions that EVERY module uses to show a window:
 #   ui_header, ui_breadcrumb, ui_page, ui_success, ui_error, ui_warning,
 #   ui_info, ui_confirm, ui_text, ui_result, ui_table, ui_menu,
-#   ui_entry, ui_form, ui_progress, ui_notify, ask_count.
+#   ui_entry, ui_form, ui_progress, ui_notify, ask_count, ui_bar,
+#   ui_run_python, ui_visual, ui_color.
 # No module calls zenity directly; they all call these helpers.
 # =====================================================================
 
@@ -24,6 +25,13 @@ C_SUCCESS="#34c759"     # green  - success messages
 C_WARNING="#f5a623"     # orange - warnings and "are you sure?"
 C_DANGER="#ff5c5c"      # red    - errors
 C_MUTED="#9aa4b2"       # grey   - subtitles, breadcrumb, dividers
+C_IDLE="#5b6472"        # dark grey - IDLE time and free memory
+
+# One background color per process (P1 = first color, P2 = second...).
+# Light colors, so black text on them is easy to read. 10 colors,
+# because at most 10 processes can be entered.
+PROC_COLORS=("#7cb7ff" "#7ee2a8" "#ffd166" "#ff9f7a" "#c3a6ff"
+             "#5ce1e6" "#ff8fc7" "#b8e986" "#f7b267" "#a0c4ff")
 
 # ---------------------------------------------------------------------
 # Same sizes and font in every window, so all windows look alike.
@@ -58,7 +66,7 @@ fi
 # settings and all other programs stay exactly as they are. If a
 # variable is not supported, GTK just ignores it (skipped silently).
 # ---------------------------------------------------------------------
-UI_DARK="yes"                # change to "no" for the normal system look
+UI_DARK="yes"                # set from config/settings.conf (lib/settings.sh)
 
 if ldd "$(command -v zenity)" 2>/dev/null | grep -q libadwaita; then
     UI_THEME_ENV=(ADW_DEBUG_COLOR_SCHEME=prefer-dark)
@@ -175,7 +183,9 @@ ui_confirm() { _ui_message question "$C_WARNING" "⚠  Please Confirm" "$1" "$2"
 # ui_notify TEXT
 # Small desktop pop-up. Runs in the background with a 5 second limit and
 # all output hidden, so if notifications do not work nothing happens.
+# If notifications are switched off in Settings, nothing is shown.
 ui_notify() {
+    [ "$SET_NOTIFICATIONS" = "off" ] && return 0
     ( timeout 5 zen --notification --text="$1" > /dev/null 2>&1 & )
 }
 
@@ -219,16 +229,41 @@ ui_result() {
 # A zenity --list with the given columns. Prints the chosen row (first
 # column). Returns 1 on Cancel. Extra zenity options (like
 # --hide-column=1) may be given before the values.
+#
+# Default row: the FIRST row is the default. GTK 4 already highlights
+# the first row when the list opens, and if OK is pressed while no row
+# is selected we still return the first row, never an empty answer.
+# So every list puts its most sensible choice first.
+# With an --extra-button, zenity prints the button label and returns 1;
+# that output is passed on unchanged so the caller can check it.
 ui_table() {
-    local module="$1" text="$2" columns="$3" col
-    local -a names col_args
+    local module="$1" text="$2" columns="$3" col arg first="" choice rc print_col=1
+    local -a names col_args values
     shift 3
     IFS='|' read -r -a names <<< "$columns"
     for col in "${names[@]}"; do
         col_args+=(--column="$col")
     done
-    zen --list --title="$(ui_title "$module")" --text="$text" \
-        --width="$MENU_W" --height="$MENU_H" "${col_args[@]}" "$@"
+    # Options start with "--", everything else is a table value.
+    # --print-column=N says which column zenity prints (default 1).
+    for arg in "$@"; do
+        if [[ "$arg" == --print-column=* ]]; then
+            print_col="${arg#--print-column=}"
+        elif [[ "$arg" != --* ]]; then
+            values+=("$arg")
+        fi
+    done
+    # The default answer = the printed column of the FIRST row.
+    first="${values[$((print_col - 1))]}"
+    choice=$(zen --list --title="$(ui_title "$module")" --text="$text" \
+        --width="$MENU_W" --height="$MENU_H" "${col_args[@]}" "$@")
+    rc=$?
+    # OK with no row selected -> use the default (first) row.
+    if [ "$rc" -eq 0 ] && [ -z "$choice" ]; then
+        choice="$first"
+    fi
+    printf '%s' "$choice"
+    return "$rc"
 }
 
 # ui_menu MODULE TEXT  ID LABEL DESCRIPTION  ID LABEL DESCRIPTION ...
@@ -243,14 +278,25 @@ ui_menu() {
     printf '%s' "${choice%%|*}"
 }
 
-# ui_entry MODULE PAGE PROMPT
+# ui_editor MODULE PAGE
+# An empty, editable text window. Prints the text the user typed;
+# returns 1 on Cancel. "< /dev/null" = start with an empty box.
+ui_editor() {
+    zen --text-info --editable --title="$(ui_title "$1") · $2" \
+        --font="$MONO_FONT" --width="$TEXT_W" --height="$TEXT_H" \
+        --ok-label="Append" < /dev/null
+}
+
+# ui_entry MODULE PAGE PROMPT [DEFAULT]
 # One-line input. Prints what was typed; returns 1 on Cancel.
+# DEFAULT (optional) is already written in the box when it opens.
 # The entry label is plain text in Zenity (no markup), and "_" would
 # be read as a keyboard shortcut marker, so "_" is written as "__".
 ui_entry() {
     local prompt="$3"
     zen --entry --title="$(ui_title "$1")" --width="$FORM_W" \
-        --text="$(ui_crumb_plain "$1" "$2")\n\n${prompt//_/__}"
+        --text="$(ui_crumb_plain "$1" "$2")\n\n${prompt//_/__}" \
+        --entry-text="${4:-}"
 }
 
 # ui_form MODULE TEXT FIELDS...
@@ -288,4 +334,82 @@ ask_count() {
         return 1
     fi
     echo "$n"
+}
+
+# ---------------------------------------------------------------------
+# Visual helpers (bars, colors, running Python, picture dialogs)
+# ---------------------------------------------------------------------
+
+# ui_bar PERCENT
+# A colored 10-block bar like ▓▓▓▓▓░░░░░ 52% (Pango markup).
+# Green below 60%, orange below 85%, red from 85%.
+ui_bar() {
+    local pct="$1" filled i bar="" color="$C_SUCCESS"
+    [ "$pct" -ge 60 ] && color="$C_WARNING"
+    [ "$pct" -ge 85 ] && color="$C_DANGER"
+    filled=$(( (pct + 5) / 10 ))            # round to the nearest block
+    [ "$filled" -gt 10 ] && filled=10
+    for ((i = 0; i < 10; i++)); do
+        if [ "$i" -lt "$filled" ]; then bar+="▓"; else bar+="░"; fi
+    done
+    printf '%s' "<span foreground='$color'><tt>$bar</tt></span> <b>$pct%</b>"
+}
+
+# ui_color LABEL
+# Background color of a process label: P1 -> first color, P2 -> second
+# ... ; anything else (IDLE, free memory) -> grey.
+ui_color() {
+    if [[ "$1" =~ ^P([0-9]+)$ ]]; then
+        # BASH_REMATCH[1] = the number after "P".
+        printf '%s' "${PROC_COLORS[$(( (BASH_REMATCH[1] - 1) % 10 ))]}"
+    else
+        printf '%s' "$C_IDLE"
+    fi
+}
+
+# ui_box LABEL WIDTH
+# One colored box of WIDTH characters with LABEL in the middle.
+# Process boxes have black text, grey (IDLE / free) boxes white text.
+ui_box() {
+    local label="$1" width="$2" left right box fg="#111111"
+    [ "$(ui_color "$label")" = "$C_IDLE" ] && fg="#ffffff"
+    left=$(( (width - ${#label}) / 2 ))
+    right=$(( width - ${#label} - left ))
+    # printf '%*s' N "" prints N spaces.
+    printf -v box '%*s%s%*s' "$left" "" "$label" "$right" ""
+    printf '%s' "<span background='$(ui_color "$label")' foreground='$fg'><b>$box</b></span>"
+}
+
+# ui_run_python MODULE LABEL OUT_FILE SCRIPT ARGS...
+# Runs "python3 SCRIPT ARGS" and saves everything it prints in OUT_FILE.
+# Meanwhile a pulsating "Running LABEL..." window is shown. The group
+# { ... } writes nothing while Python works; "echo 100" at the end
+# closes the window (--auto-close). The group ends with Python's exit
+# code, which we read from PIPESTATUS[0] (exit codes of a pipeline).
+# Returns Python's exit code (0 = success).
+ui_run_python() {
+    local module="$1" label="$2" out_file="$3"
+    shift 3                                  # now "$@" = SCRIPT ARGS...
+    {
+        python3 "$@" > "$out_file" 2>&1
+        rc=$?
+        echo 100
+        exit "$rc"                           # only leaves this group
+    } | ui_progress "$module" "⏳ Running $label..." --pulsate
+    return "${PIPESTATUS[0]}"
+}
+
+# ui_visual MODULE PAGE MARKUP FILE REPORT_NAME
+# Shows a picture made of Pango markup (Gantt chart, memory blocks)
+# with a "📋 View Full Table" button that opens the full text result
+# (which also has the "💾 Save Report" button).
+TABLE_LABEL="📋 View Full Table"
+ui_visual() {
+    local button
+    button=$(zen --info --title="$(ui_title "$1")" --width="$TEXT_W" --no-wrap \
+        --ok-label="Close" --extra-button="$TABLE_LABEL" \
+        --text="$(ui_breadcrumb "$1" "$2")\n\n$3")
+    if [ "$button" = "$TABLE_LABEL" ]; then
+        ui_result "$1" "$2" "$4" "$5"
+    fi
 }

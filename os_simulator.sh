@@ -15,6 +15,7 @@
 #   lib/sync.sh        Module 6: Process Synchronization (Python)
 #   lib/sysinfo.sh     Modules 7 + 8: System / Memory and Disk Info
 #   lib/commands.sh    Module 9: Command Execution (safe commands only)
+#   lib/settings.sh    ⚙️ Settings saved in config/settings.conf
 #
 # This file itself has: start-up checks, splash and welcome screens,
 # Help, About, Exit (Module 10) and the main menu loop (Module 1).
@@ -54,7 +55,7 @@ fi
 # Step 3: load the modules. ui.sh and log.sh come first, because all
 # the other files use their helper functions.
 # ---------------------------------------------------------------------
-for lib_file in ui log files process scheduling memory sync sysinfo commands; do
+for lib_file in ui log files process scheduling memory sync sysinfo commands settings; do
     if [ ! -f "lib/$lib_file.sh" ]; then
         echo "Error: lib/$lib_file.sh is missing. Please download the whole project."
         exit 1
@@ -70,7 +71,10 @@ if ! command -v python3 > /dev/null 2>&1; then
 fi
 
 # Make sure the working folders exist (-p = no error if already there).
-mkdir -p algorithms workspace output logs
+mkdir -p algorithms workspace output logs config
+
+# Read config/settings.conf (safe key=value parser, see lib/settings.sh).
+settings_load
 
 # ---------------------------------------------------------------------
 # Start-up screens: splash (boot progress bar) and welcome message.
@@ -121,31 +125,43 @@ Choose a module in the main menu and press OK (or double-click it).
 Cancel always goes back to the previous menu. The grey line at the
 top of every window ("Home › ...") shows where you are.
 
+The panel at the top of the main menu shows user, host, time, uptime,
+CPU load, RAM and disk bars and the number of processes. In every list
+the first row is selected by default.
+
 1. FILE MANAGEMENT
    Create, display, read, rename, copy and delete files, and create
    and delete directories. Everything happens ONLY inside workspace/.
+   Display Files shows a table (Type, Name, Size, Modified), and the
+   same table is used to pick a file. Write to File appends the text
+   you type; File Info shows size, permissions and modified time.
    Names must not be empty, contain "/" or "..", or start with "-".
    Deleting always asks "Are you sure?". A directory must be empty
    before it can be deleted.
 
 2. PROCESS MANAGEMENT
    The top line shows how many processes are running / sleeping.
-   View all processes, search by name, show the PIDs of a name,
-   CPU and memory usage, Top 5 CPU-hungry processes.
-   Terminate: enter a PID. Only YOUR own processes can be stopped,
-   never PID 1, the simulator itself or system processes.
+   Process Table: top 50 by CPU (PID, User, CPU%, MEM%, Command),
+   with a "Filter" button to search by command or user name.
+   Also: search by name, PIDs of a name, CPU and memory usage, Top 5.
+   Terminate: select one of YOUR processes in a table (no typing).
+   Never PID 1, the simulator itself or system processes.
 
 3. CPU SCHEDULING
    FCFS, SJF, Priority (lower number = higher priority), Round Robin.
    Enter the number of processes (1-10), then Arrival Time and Burst
    Time (and Priority) of each process. Round Robin also needs the
-   time quantum. Result: CT, TAT, WT, averages and a Gantt chart.
+   time quantum (default from Settings). Result: a colored Gantt
+   chart (IDLE in grey) and "View Full Table" with CT, TAT, WT and
+   the averages. The text result is saved in output/.
    Compare All      : runs all 4 on the same data, shows the best.
    Use Example Data : runs the lab manual example in one click.
 
 4. MEMORY ALLOCATION
    First Fit, Best Fit, Worst Fit. Enter the block sizes and the
-   process sizes. Compare All and Use Example Data work like above.
+   process sizes. Result: a colored picture of every block (used part
+   per process, free part grey) and "View Full Table".
+   Compare All and Use Example Data work like above.
 
 5. PROCESS SYNCHRONIZATION
    Several processes add 1 to a shared counter. Without a lock some
@@ -163,6 +179,9 @@ EXTRA
                         with a Clear Log button.
    Desktop launcher   : ./install_launcher.sh adds OS Simulator to the
                         app menu, ./uninstall_launcher.sh removes it.
+   Settings           : dark theme, splash screen, notifications,
+                        default Round Robin quantum, confirm before
+                        exit. Saved in config/settings.conf.
    Exit               : asks for confirmation before closing.
 HELP
 }
@@ -181,6 +200,8 @@ show_about() {
 # Module 10: Exit with confirmation.
 # ui_confirm returns 0 for Yes and 1 for No.
 # Yes -> shutdown animation, then close.  No -> return to the menu.
+# The question is asked unless "Confirm before exit" is Off in Settings
+# (it is On by default).
 # ---------------------------------------------------------------------
 show_shutdown() {
     {
@@ -193,7 +214,7 @@ show_shutdown() {
 }
 
 confirm_exit() {
-    if ui_confirm "Exit" "" "Are you sure you want to exit?"; then
+    if [ "$SET_CONFIRM_EXIT" = "off" ] || ui_confirm "Exit" "" "Are you sure you want to exit?"; then
         log_action "OS Simulator closed"
         show_shutdown
         exit 0
@@ -204,22 +225,24 @@ confirm_exit() {
 # Program start: splash screen, then the welcome message.
 # ---------------------------------------------------------------------
 log_action "OS Simulator started by $(whoami)"
-show_splash
+# The splash screen can be switched off in Settings.
+[ "$SET_SPLASH" = "on" ] && show_splash
 show_welcome
 
 # ---------------------------------------------------------------------
 # Module 1: Main menu loop.
 # "while true" repeats forever; the only way out is "exit" in confirm_exit.
 # The number column is hidden (ui_menu), but it is still the value that
-# is returned. Exit keeps number 9; Activity Log (10), Help (11) and
-# About (12) are shown above it. The status line is built again every
-# time, so the time and RAM usage are always fresh.
+# is returned. Exit keeps number 9; Activity Log (10), Settings (13),
+# Help (11) and About (12) are shown above it. The dashboard (user,
+# time, CPU, RAM, disk, processes) is built again every time, so the
+# numbers are always fresh. The first row is the default selection.
 # ---------------------------------------------------------------------
 while true; do
     choice=$(ui_menu "Home" \
-        "$(ui_page "🖥️ OS Simulator" "$(status_line)" "")\n\n<b>Select a module:</b>" \
-        1  "📁 File Management"          "Create, read, copy, rename and delete files" \
-        2  "⚙️ Process Management"       "View, search and terminate processes" \
+        "$(ui_page "🖥️ OS Simulator" "Version $APP_VERSION · $APP_EDITION" "")\n$(dashboard)\n\n<b>Select a module:</b>" \
+        1  "📁 File Management"          "Files table, write, info, copy, delete" \
+        2  "🧩 Process Management"       "Process table, search and terminate" \
         3  "🖥️ CPU Scheduling"           "FCFS, SJF, Priority and Round Robin" \
         4  "🧠 Memory Allocation"        "First Fit, Best Fit and Worst Fit" \
         5  "🔒 Process Synchronization"  "Race condition and Lock demo" \
@@ -227,6 +250,7 @@ while true; do
         7  "💾 Memory and Disk Info"     "RAM, disk usage and folder size" \
         8  "⌨️ Command Execution"        "Run safe commands (date, ls, ...)" \
         10 "📜 View Activity Log"        "History of all operations" \
+        13 "⚙️ Settings"                 "Theme, splash, notifications, quantum" \
         11 "❓ Help"                     "How to use every module" \
         12 "ℹ️ About"                    "Project, course and student info" \
         9  "🚪 Exit"                     "Shut down the simulator")
@@ -252,6 +276,7 @@ while true; do
         10) view_activity_log ;;
         11) show_help ;;
         12) show_about ;;
+        13) settings_menu ;;
         *)  ui_error "Home" "" "Please select an option from the list." ;;
     esac
 done

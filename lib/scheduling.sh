@@ -13,21 +13,107 @@
 CS="CPU Scheduling"             # module name for titles and breadcrumbs
 
 # run_algorithm MODULE NAME FILE ARGS...
-# Runs algorithms/FILE.py with ARGS (the numbers), saves the output in
-# output/FILE_result.txt, writes a line in the activity log and shows
-# the result. If Python exits with code 1, its "Error: ..." is shown.
+# Runs algorithms/FILE.py with ARGS (the numbers) while a pulsating
+# "Running NAME..." window is shown, saves the output (text version)
+# in output/FILE_result.txt and writes a line in the activity log.
+# Then the result is shown:
+#   * CPU scheduling algorithms -> colored Gantt chart (cpu_gantt_view)
+#   * memory methods            -> colored block picture (mem_block_view)
+#   * Compare All               -> the text table
+# If Python exits with code 1, its "Error: ..." is shown.
 run_algorithm() {
     local module="$1" name="$2" file="$3"
     shift 3                              # now "$@" = only the numbers
     local out_file="output/${file}_result.txt"
 
     # Run Python directly with the argument list (no eval / bash -c).
-    if python3 "algorithms/$file.py" "$@" > "$out_file" 2>&1; then
+    if ui_run_python "$module" "$name" "$out_file" "algorithms/$file.py" "$@"; then
         log_action "Ran $name with input: $*"
-        ui_result "$module" "$name" "$out_file" "$file"
+        case "$file" in
+            fcfs|sjf|priority|round_robin)  cpu_gantt_view "$name" "$out_file" "$file" ;;
+            first_fit|best_fit|worst_fit)   mem_block_view "$name" "$out_file" "$file" ;;
+            *) ui_result "$module" "$name" "$out_file" "$file" ;;
+        esac
     else
         ui_error "$module" "$name" "$(cat "$out_file")"
     fi
+}
+
+# cpu_gantt_view NAME FILE REPORT_NAME
+# Reads the text Gantt chart that Python printed, for example
+#     |  P3  |    P2   |       P1      |
+#     0      2         5               10
+# (the "|" line has the names, the next line the times; long charts
+# have several such pairs) and draws it again in color with Pango:
+# every process has its own background color, the width of a box
+# depends on its duration, IDLE is grey, the times are below.
+GANTT_MAX=64                    # widest row in characters
+cpu_gantt_markup() {
+    local file="$1" line labels="" in_gantt=0 i total
+    local -a names nums seg_label seg_start seg_end
+
+    # Step 1: collect the segments (label, start, end).
+    while IFS= read -r line; do
+        if [[ "$line" == "Gantt Chart"* ]]; then
+            in_gantt=1
+        elif [ "$in_gantt" = 1 ] && [[ "$line" == "|"* ]]; then
+            labels="${line#|}"           # names line, without the first "|"
+        elif [ "$in_gantt" = 1 ] && [ -n "$labels" ] && [[ "$line" =~ ^[0-9] ]]; then
+            # Split the names at "|" and the times at spaces.
+            IFS='|' read -r -a names <<< "$labels"
+            read -r -a nums <<< "$line"
+            for ((i = 0; i < ${#names[@]}; i++)); do
+                seg_label+=("${names[$i]// /}")      # remove the spaces
+                seg_start+=("${nums[$i]}")
+                seg_end+=("${nums[$((i + 1))]}")
+            done
+            labels=""
+        fi
+    done < "$file"
+
+    [ ${#seg_label[@]} -eq 0 ] && return 1
+    total=${seg_end[$(( ${#seg_end[@]} - 1 ))]}       # last end time
+
+    # Step 2: draw. A box is (duration * GANTT_MAX / total) characters
+    # wide, but at least 5, so the label and the times always fit.
+    # When a row is full, a new row starts (like the text version).
+    local bar="" times="${seg_start[0]}" col=0 w min dur out=""
+    for ((i = 0; i < ${#seg_label[@]}; i++)); do
+        dur=$(( seg_end[i] - seg_start[i] ))
+        w=$(( dur * GANTT_MAX / total ))
+        min=$(( ${#seg_label[$i]} + 2 ))
+        [ "$min" -lt 5 ] && min=5
+        [ "$w" -lt "$min" ] && w=$min
+
+        # Row full? Save it and start a new row at this start time.
+        if [ "$col" -gt 0 ] && [ $((col + w)) -gt $((GANTT_MAX + 6)) ]; then
+            out+="$bar\n$times\n\n"
+            bar=""; times="${seg_start[$i]}"; col=0
+        fi
+
+        bar+="$(ui_box "${seg_label[$i]}" "$w")"
+        col=$((col + w))
+        # Put the end time under the right edge of this box:
+        # fill the times line with spaces up to column "col".
+        while [ ${#times} -lt "$col" ]; do times+=" "; done
+        times+="${seg_end[$i]}"
+    done
+    out+="$bar\n$times"
+    # <tt> = monospace font, so every character has the same width.
+    printf '%s' "<tt>$out</tt>"
+}
+
+cpu_gantt_view() {
+    local name="$1" file="$2" report="$3" chart averages
+    if ! chart=$(cpu_gantt_markup "$file"); then
+        ui_result "$CS" "$name" "$file" "$report"    # no chart: just the table
+        return
+    fi
+    # The two "Average ..." lines of the result, joined with spaces.
+    averages=$(grep '^Average' "$file" | tr '\n' ' ')
+    ui_visual "$CS" "$name" \
+        "$(ui_header "📊 $name · Gantt Chart" "Box width = burst duration · grey = CPU idle")\n\n$chart\n\n<b>$(escape_markup "$averages")</b>\n<span foreground='$C_MUTED'>Text result saved in $file</span>" \
+        "$file" "$report"
 }
 
 # Lab manual example (used by "Use Example Data"):
@@ -52,7 +138,8 @@ cpu_ask_input() {
     CPU_AT=(); CPU_BT=(); CPU_PR=(); CPU_Q=""
 
     if [ "$need_q" = "yes" ]; then
-        CPU_Q=$(ui_entry "$CS" "$name" "Enter the Time Quantum (1-999):") || return 1
+        # The default value comes from Settings (Default RR quantum).
+        CPU_Q=$(ui_entry "$CS" "$name" "Enter the Time Quantum (1-999):" "$SET_RR_QUANTUM") || return 1
         if ! [[ "$CPU_Q" =~ ^[1-9][0-9]{0,2}$ ]]; then
             ui_error "$CS" "$name" "Time quantum must be a whole number from 1 to 999."
             return 1

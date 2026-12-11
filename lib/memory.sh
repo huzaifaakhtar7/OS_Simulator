@@ -48,6 +48,85 @@ ask_sizes() {
     echo "${sizes[*]}"
 }
 
+# mem_block_view NAME FILE REPORT_NAME
+# Reads the result that Python printed and draws every block in color:
+#   B2 (500)  [ P1 212 ][P3 112][  free 176  ]
+# The used part has the color of each process, the free part is grey.
+# The bar of the biggest block is MEM_BAR characters wide; other blocks
+# are shorter in proportion to their size.
+#
+# Two kinds of lines are read from the Python output:
+#   "P1   212   Block 2 (500)   Allocated"  -> P1 (212) is in block 2
+#   "2    500   176"                        -> block 2: size 500, 176 free
+MEM_BAR=56
+mem_block_markup() {
+    local file="$1" line max=0 b w used_w pw free_w label out="" missing="" p size pwid
+    local -a bsize bfree bprocs
+
+    while IFS= read -r line; do
+        if [[ "$line" =~ ^P([0-9]+)\ +([0-9]+)\ +Block\ ([0-9]+) ]]; then
+            # bprocs[block] collects "P1:212 P3:112" for that block.
+            bprocs[${BASH_REMATCH[3]}]+="P${BASH_REMATCH[1]}:${BASH_REMATCH[2]} "
+        elif [[ "$line" =~ ^P([0-9]+)\ +([0-9]+)\ +Not\ Allocated ]]; then
+            missing+="P${BASH_REMATCH[1]} (${BASH_REMATCH[2]})  "
+        elif [[ "$line" =~ ^([0-9]+)\ +([0-9]+)\ +([0-9]+)$ ]]; then
+            bsize[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
+            bfree[${BASH_REMATCH[1]}]=${BASH_REMATCH[3]}
+            [ "${BASH_REMATCH[2]}" -gt "$max" ] && max=${BASH_REMATCH[2]}
+        fi
+    done < "$file"
+
+    [ "$max" -eq 0 ] && return 1
+
+    # "${!bsize[@]}" = the block numbers (the array indexes), in order.
+    for b in "${!bsize[@]}"; do
+        w=$(( bsize[b] * MEM_BAR / max ))           # width of the whole block
+        [ "$w" -lt 8 ] && w=8
+        printf -v label '%-12s' "B$b (${bsize[b]})"  # same width for all
+        out+="<b>$label</b>"
+        used_w=0
+        for pw in ${bprocs[$b]}; do                  # e.g. "P1:212"
+            # Width of this process = its size as a part of the block.
+            p="${pw%%:*}"; size="${pw##*:}"
+            pwid=$(( size * w / bsize[b] ))
+            [ "$pwid" -lt $(( ${#p} + 2 )) ] && pwid=$(( ${#p} + 2 ))
+            # Show the size too if there is enough room.
+            if [ "$pwid" -ge $(( ${#p} + ${#size} + 3 )) ]; then
+                out+="$(ui_box "$p $size" "$pwid")"
+            else
+                out+="$(ui_box "$p" "$pwid")"
+            fi
+            used_w=$((used_w + pwid))
+        done
+        # The rest of the bar is the free part (grey).
+        free_w=$(( w - used_w ))
+        if [ "${bfree[b]}" -gt 0 ] && [ "$free_w" -lt 2 ]; then free_w=2; fi
+        if [ "$free_w" -gt 0 ]; then
+            if [ "$free_w" -ge $(( ${#bfree[b]} + 6 )) ]; then
+                out+="$(ui_box "free ${bfree[b]}" "$free_w")"
+            else
+                out+="$(ui_box "" "$free_w")"
+            fi
+        fi
+        out+="\n"
+    done
+    printf '%s' "<tt>$out</tt>"
+    if [ -n "$missing" ]; then
+        printf '%s' "\n<span foreground='$C_DANGER'><b>✖ Not allocated:</b> $missing</span>"
+    fi
+}
+
+mem_block_view() {
+    local name="$1" file="$2" report="$3" picture
+    if ! picture=$(mem_block_markup "$file"); then
+        ui_result "$MA" "$name" "$file" "$report"    # no picture: just the table
+        return
+    fi
+    ui_visual "$MA" "$name" \
+        "$(ui_header "🧠 $name · Memory Blocks" "Colored = used by a process · grey = free memory")\n\n$picture\n<span foreground='$C_MUTED'>Text result saved in $file</span>" \
+        "$file" "$report"
+}
+
 # mem_run NAME FILE MODE
 # NAME = shown in titles, FILE = python file without .py,
 # MODE = "manual" (ask the user) or "example" (lab manual data).
