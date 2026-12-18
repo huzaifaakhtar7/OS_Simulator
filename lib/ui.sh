@@ -187,9 +187,18 @@ ui_confirm() { _ui_message question "$C_WARNING" "⚠  Please Confirm" "$1" "$2"
 # Small desktop pop-up. Runs in the background with a 5 second limit and
 # all output hidden, so if notifications do not work nothing happens.
 # If notifications are switched off in Settings, nothing is shown.
+#
+# "timeout" is an external program, so it cannot run our shell function
+# "zen". Instead it runs the real zenity through "env", with the same
+# theme variables and icon that zen adds.
 ui_notify() {
+    local -a theme_env=()               # empty = no theme variables
     [ "$SET_NOTIFICATIONS" = "off" ] && return 0
-    ( timeout 5 zen --notification --text="$1" > /dev/null 2>&1 & )
+    if [ "$UI_DARK" = "yes" ]; then
+        theme_env=("${UI_THEME_ENV[@]}")
+    fi
+    ( timeout 5 env "${theme_env[@]}" zenity --icon="$UI_ICON" \
+        --notification --text="$1" > /dev/null 2>&1 & )
 }
 
 # ---------------------------------------------------------------------

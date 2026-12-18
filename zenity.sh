@@ -7,10 +7,9 @@
 zenity --info --title="OS Simulator" --text="Welcome to OS Simulator"
 
 # ---------- 2. Entry dialog (student name) ----------
-name=$(zenity --entry --title="Student Name" --text="Enter your name:")
-
-# $? holds the exit code of the last command. Non-zero means Cancel was pressed.
-if [ $? -ne 0 ]; then
+# "if ! name=$(...)" checks zenity's exit code directly:
+# non-zero (Cancel pressed) -> the "if" block runs.
+if ! name=$(zenity --entry --title="Student Name" --text="Enter your name:"); then
     zenity --error --text="You pressed Cancel. Exiting."
     exit 1
 fi
@@ -22,14 +21,13 @@ if [ -z "$name" ]; then
 fi
 
 # ---------- 3. List dialog (three options) ----------
-choice=$(zenity --list --title="Options" --text="Hello $name, choose an option:" \
+# Same direct exit code check as above: Cancel -> the "if" block runs.
+if ! choice=$(zenity --list --title="Options" --text="Hello $name, choose an option:" \
     --column="No." --column="Option" \
     1 "File Management" \
     2 "Process Management" \
     3 "CPU Scheduling" \
-    --height=250 --width=350)
-
-if [ $? -ne 0 ]; then
+    --height=250 --width=350); then
     zenity --error --text="You pressed Cancel. Exiting."
     exit 1
 fi
