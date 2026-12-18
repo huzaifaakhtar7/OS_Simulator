@@ -4,7 +4,7 @@
 
 # 🖥️ OS Simulator
 
-**Version 2.0 · Premium Edition** — **A GUI Operating System Simulator for Ubuntu, built with Bash, Zenity, Python 3 and standard Linux commands.**
+**Version 2.1 · Premium Edition** — **A GUI Operating System Simulator for Ubuntu, built with Bash, Zenity, Python 3 and standard Linux commands.**
 
 ![Bash](https://img.shields.io/badge/Bash-5.x-4EAA25?logo=gnubash&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
@@ -18,7 +18,7 @@
 ## 📑 Table of Contents
 
 1. [📖 Overview](#overview)
-2. [🆕 What's new in v2.0](#whats-new)
+2. [🆕 What's new in v2.1 and v2.0](#whats-new)
 3. [✨ Features](#features)
 4. [🏗️ Architecture](#architecture)
 5. [🔄 How Bash talks to Python](#bash-python)
@@ -51,7 +51,7 @@ system information.
 | **Semester** | Fall 2026 |
 | **University** | UIT University |
 | **Lab** | Lab 14 – Open-Ended Project |
-| **Version** | 2.0 (Premium Edition) |
+| **Version** | 2.1 (Premium Edition) |
 
 **Lab objective:** combine Bash scripting, a Zenity GUI and Python programs
 into one working OS simulator that covers file management, process
@@ -67,7 +67,12 @@ system information.
 ---
 
 <a id="whats-new"></a>
-## 🆕 What's new in v2.0
+## 🆕 What's new in v2.1 and v2.0
+
+**v2.1 – Shared Array:** Process Synchronization now shows shared memory with
+**both** `multiprocessing.Value` (one shared number) **and**
+`multiprocessing.Array` (many shared numbers, one slot per process), with a
+sub-menu: Run Both, Value Demo, Array Demo.
 
 | Area | New in v2.0 |
 |---|---|
@@ -130,9 +135,12 @@ system information.
 - "📋 View Full Table" shows the allocation table (process, size, block, status) and the remaining memory of every block.
 
 ### 🔒 Process Synchronization
-- Several Python processes increment one **shared counter** (`multiprocessing.Value`).
-- Experiment 1 **without a lock** (race condition, updates are lost).
-- Experiment 2 **with a `multiprocessing.Lock`** (always correct).
+- Sub-menu: **🔁 Run Both**, **🔢 Value Demo**, **📚 Array Demo**.
+- **Shared memory using Value:** several Python processes increment one **shared counter** (`multiprocessing.Value`).
+  - Experiment 1 **without a lock** (race condition, updates are lost).
+  - Experiment 2 **with a `multiprocessing.Lock`** (always correct).
+- **Shared memory using Array:** `multiprocessing.Array('i', n)` gives every process its **own slot**; each process also adds to a shared total inside the Lock.
+  - Experiment 3 prints the array as a table (Index | Process | Value), the sum of the array and the expected result.
 - A pulsating "Running ..." progress window while it runs.
 
 ### ℹ️ System Information
@@ -261,7 +269,7 @@ flowchart LR
 | `round_robin.py` | `quantum n AT1 BT1 AT2 BT2 ...` |
 | `compare_scheduling.py` | `quantum n AT1 BT1 PR1 AT2 BT2 PR2 ...` |
 | `first_fit.py`, `best_fit.py`, `worst_fit.py`, `compare_memory.py` | `nb B1 ... Bnb np P1 ... Pnp` |
-| `sync_counter.py` | `number_of_processes increments_per_process` (default `4 10000`) |
+| `sync_counter.py` | `number_of_processes increments_per_process [value\|array\|both]` (default `4 10000 both`) |
 
 ---
 
@@ -300,7 +308,7 @@ OS_Simulator/
 │   ├── best_fit.py              # Best Fit memory allocation
 │   ├── worst_fit.py             # Worst Fit memory allocation
 │   ├── compare_memory.py        # runs all 3 memory methods on the same data
-│   └── sync_counter.py          # shared counter: race condition and Lock
+│   └── sync_counter.py          # shared memory: Value (race condition, Lock) and Array
 ├── workspace/                   # the ONLY folder File Management may change
 ├── output/                      # result files and saved reports (not in git)
 ├── logs/                        # activity.log, created when the app runs (not in git)
@@ -486,36 +494,82 @@ Block No   Original Size   Remaining Memory
 `compare_memory.py` chooses the best method by: most processes allocated →
 then least free memory → then the biggest free block.
 
-### 🔒 Process Synchronization (race condition and Lock)
+### 🔒 Process Synchronization (shared memory: Value and Array)
 
-`sync_counter.py` creates a shared integer with `multiprocessing.Value`,
-starts several processes with `multiprocessing.Process`, and every process
-adds 1 to the counter many times.
+`sync_counter.py` shows two kinds of shared memory from the
+`multiprocessing` module. The third argument chooses the part:
+`value`, `array` or `both` (default).
+
+#### Shared memory using Value
+
+`multiprocessing.Value('i', 0)` is **one** shared integer. Several processes
+(`multiprocessing.Process`) add 1 to it many times.
 
 - **Race condition:** adding 1 is really three steps — **READ, ADD, WRITE**. If two processes read the same old value at the same time, both write `old + 1`, and one increment is **lost**.
 - **Lock:** with `multiprocessing.Lock`, the READ-ADD-WRITE becomes a **critical section**. Only one process can be inside it at a time, so the result is always correct.
 - All processes wait for a start signal (`multiprocessing.Event`) so they really run at the same time.
 
+#### Shared memory using Array
+
+`multiprocessing.Array('i', n)` is **one block of shared memory with n
+integers** (all 0), one slot per process. Process number `i` adds 1 to
+`slots[i]` many times, and also adds 1 to a shared total inside the Lock.
+
+- Only process `i` writes `slots[i]`, so the slots need **no lock** and nothing is lost.
+- The shared total is used by **all** processes, so it is changed inside `with lock:`.
+- After `join()` the array is printed as a table; **sum of the array = shared total = expected**.
+
+| | `multiprocessing.Value` | `multiprocessing.Array` |
+|---|---|---|
+| Holds | one shared number | many shared numbers in one block |
+| Access | `counter.value` | `slots[i]` (index) |
+| In this demo | all processes change the same number → needs a Lock | each process has its own slot → no lock for the slots |
+
 ```text
 $ python3 algorithms/sync_counter.py 4 50000
-Process Synchronization - Shared Counter
+Process Synchronization - Shared Memory
 =======================================================
 Number of processes     : 4
 Increments per process  : 50000
 Expected final counter  : 4 x 50000 = 200000
 
+=======================================================
+PART A: Shared memory using Value
+        multiprocessing.Value = ONE shared number
+=======================================================
+
 Experiment 1: WITHOUT Lock
 -------------------------------------------------------
-Final counter value     : 91621
-Result                  : WRONG - 108379 updates were lost
+Final counter value     : 111070
+Result                  : WRONG - 88930 updates were lost
 
 Experiment 2: WITH Lock
 -------------------------------------------------------
 Final counter value     : 200000
 Result                  : Correct
+
+=======================================================
+PART B: Shared memory using Array
+        multiprocessing.Array = MANY shared numbers
+=======================================================
+
+Experiment 3: Array('i', 4) - one slot per process
+-------------------------------------------------------
+Index  | Process   | Value
+-------+-----------+------------
+0      | P1        | 50000
+1      | P2        | 50000
+2      | P3        | 50000
+3      | P4        | 50000
+-------+-----------+------------
+Sum of the array        : 200000
+Shared total (with Lock): 200000
+Expected result         : 4 x 50000 = 200000
+Result                  : Correct
 ```
 
-> The "without lock" number changes on every run. With 1 process or very
+> The short explanation text printed after each part is left out above.
+> The "without lock" number changes on every run (the Array part is always correct). With 1 process or very
 > few increments it can be correct by luck, but it is never guaranteed.
 
 ---
@@ -595,7 +649,7 @@ python3 algorithms/sync_counter.py 4 50000
 3. **CPU Scheduling** → **📘 Use Example Data** → **📊 Compare All** → see SJF marked as best.
 4. Click **💾 Save Report** → the saved file path is shown.
 5. **Memory Allocation** → **📘 Use Example Data** → **🎯 Best Fit** → colored block picture; then **📊 Compare All** → Best Fit allocates 4 / 4.
-6. **Process Synchronization** → 4 processes, 50000 increments → without lock < 200000, with lock = 200000.
+6. **Process Synchronization** → **🔁 Run Both** → 4 processes, 50000 increments → Value: without lock < 200000, with lock = 200000; Array: 4 slots of 50000, sum = 200000.
 7. Main menu → **📜 View Activity Log** → every step above is listed with its time.
 8. **⚙️ Settings** → switch the dark theme off and on.
 9. **🚪 Exit** → Yes → shutdown progress bar.
@@ -623,7 +677,7 @@ algorithm windows show the lab manual **Example Data**.
 | 7 | Compare All (CPU scheduling) | ![07-compare-scheduling](docs/screenshots/07-compare-scheduling.png) |
 | 8 | First Fit: colored memory blocks | ![08-memory-allocation](docs/screenshots/08-memory-allocation.png) |
 | 9 | Compare All (memory) | ![09-compare-memory](docs/screenshots/09-compare-memory.png) |
-| 10 | Shared counter: race condition vs Lock | ![10-sync-counter](docs/screenshots/10-sync-counter.png) |
+| 10 | Process Synchronization: shared memory using Array (Array Demo) | ![10-sync-counter](docs/screenshots/10-sync-counter.png) |
 | 11 | System Information | ![11-system-info](docs/screenshots/11-system-info.png) |
 | 12 | Memory and Disk Information | ![12-memory-disk](docs/screenshots/12-memory-disk.png) |
 | 13 | Command Execution | ![13-command-execution](docs/screenshots/13-command-execution.png) |
@@ -668,7 +722,9 @@ input, and the Bash menus were tested with every option and with Cancel.
 | CPU Scheduling | Compare All (example data) | SJF marked BEST | ✅ |
 | Memory Allocation | First / Best / Worst Fit (lab example) | Results as in the table above | ✅ |
 | Memory Allocation | Compare All (lab example) | Best Fit marked BEST (4 / 4) | ✅ |
-| Synchronization | 4 processes, 50000 increments | Without lock < 200000, with lock = 200000 | ✅ |
+| Synchronization | Run Both, 4 processes, 50000 increments | Value: without lock < 200000, with lock = 200000 | ✅ |
+| Synchronization | Array Demo, 4 processes, 50000 increments | Every slot 50000, sum of array = 200000 | ✅ |
+| Synchronization | Mode `xyz` / processes `abc` | `Error: ...`, exit code 1 | ✅ |
 | System Information | Open the module | User, host, date, architecture, uptime | ✅ |
 | Memory and Disk | Open the module | RAM/disk bars, `free -h`, `df -h`, `du -sh .` | ✅ |
 | Command Execution | Run each of the 6 commands | Output shown, command name in the title | ✅ |
@@ -705,7 +761,7 @@ one is implemented.
 | 3 | Process Management | 10 | `lib/process.sh`: `process_management`, `process_summary`, `pm_view_all` (table + filter), `pm_search`, `pm_view_pid`, `pm_usage`, `pm_top5`, `pm_terminate`, `pm_check_pid` |
 | 4 | CPU Scheduling | 20 | `algorithms/fcfs.py`, `sjf.py`, `priority.py`, `round_robin.py`, `compare_scheduling.py`; `lib/scheduling.sh`: `cpu_scheduling`, `cpu_run`, `cpu_ask_input`, `cpu_example_menu`, `cpu_gantt_markup`, `cpu_gantt_view` |
 | 5 | Memory Allocation | 15 | `algorithms/first_fit.py`, `best_fit.py`, `worst_fit.py`, `compare_memory.py`; `lib/memory.sh`: `memory_allocation`, `mem_run`, `ask_sizes`, `mem_example_menu`, `mem_block_markup`, `mem_block_view`; `ask_count` in `lib/ui.sh` |
-| 6 | Process Synchronization | 15 | `algorithms/sync_counter.py` (`multiprocessing.Value`, `Process`, `Lock`); `lib/sync.sh`: `process_sync` |
+| 6 | Process Synchronization | 15 | `algorithms/sync_counter.py` (`multiprocessing.Value`, `Array`, `Process`, `Lock`); `lib/sync.sh`: `process_sync` (sub-menu), `sync_run` |
 | 7 | System Information and Memory/Disk Information | 5 | `lib/sysinfo.sh`: `system_info`, `memory_disk_info`, `make_bar`, `dashboard` |
 | 8 | Bash and Python Integration | 5 | `run_algorithm` (`lib/scheduling.sh`), `ui_run_python`, `ui_result` (`lib/ui.sh`), `save_report` (`lib/log.sh`) — arguments through `sys.argv`, exit code 1 on error, results in Zenity |
 | 9 | Project Report and Documentation | 5 | `README.md`, [`docs/Project_Report.md`](docs/Project_Report.md), comments in every function |

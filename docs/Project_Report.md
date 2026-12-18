@@ -14,7 +14,7 @@
 | **Semester** | Fall 2026 |
 | **University** | UIT University |
 | **Lab** | Lab 14 – Open-Ended Project |
-| **Version** | 2.0 (Premium Edition) |
+| **Version** | 2.1 (Premium Edition) |
 | **Repository** | https://github.com/huzaifaakhtar7/OS_Simulator |
 
 ---
@@ -188,7 +188,7 @@ OS_Simulator/
 │   ├── best_fit.py              # Best Fit memory allocation
 │   ├── worst_fit.py             # Worst Fit memory allocation
 │   ├── compare_memory.py        # runs all 3 memory methods on the same data
-│   └── sync_counter.py          # shared counter: race condition and Lock
+│   └── sync_counter.py          # shared memory: Value (race condition, Lock) and Array
 ├── workspace/                   # the ONLY folder File Management may change
 ├── output/                      # algorithm results and saved reports
 ├── logs/                        # activity.log (created when the app runs)
@@ -294,9 +294,11 @@ of that process, and the free part is grey. Processes that did not fit are
 listed in red. "📋 View Full Table" shows the text result. **Compare All** and
 **Use Example Data** are also available. See section 10.
 
-### 8.6 Process Synchronization (`process_sync`)
-The user enters the number of processes (1–10) and increments per process
-(1–100000). A pulsating progress window is shown while `sync_counter.py`
+### 8.6 Process Synchronization (`process_sync`, `sync_run`)
+A sub-menu offers **Run Both**, **Value Demo** and **Array Demo**. The user
+then enters the number of processes (1–10) and increments per process
+(1–100000); `sync_run` passes them to Python with the mode
+(`both`, `value` or `array`) as the third argument. A pulsating progress window is shown while `sync_counter.py`
 runs (the same `ui_run_python` helper as the other algorithms). See
 section 11.
 
@@ -523,7 +525,14 @@ keeps the large 600 block free until the 426 process needs it.
 
 ## 11. Process Synchronization
 
-`sync_counter.py` uses the Python `multiprocessing` module:
+`sync_counter.py` shows **shared memory** between processes in two ways,
+both from the Python `multiprocessing` module. The result window has two
+sections: **Shared memory using Value** and **Shared memory using Array**.
+
+Command line: `sync_counter.py processes increments [value|array|both]`
+(default mode `both`).
+
+### 11.1 Shared memory using Value
 
 1. **Shared memory:** `multiprocessing.Value('i', 0, lock=False)` – one integer shared by all processes.
 2. **Multiple processes:** `multiprocessing.Process(target=...)`, then `start()` and `join()`.
@@ -539,27 +548,78 @@ processes read the same old value, both write `old + 1`, and one increment is
 lost. With the lock, only one process can be in the critical section at a
 time, so the final value is always correct.
 
+- **Experiment 1:** Value **without** a Lock – updates are lost.
+- **Experiment 2:** Value **with** a Lock – always correct.
+
+### 11.2 Shared memory using Array
+
+- **Experiment 3:** `multiprocessing.Array('i', n, lock=False)` creates **one
+  block of shared memory with n integers**, all 0 – one slot per process.
+- Process `i` adds 1 to **its own slot** `slots[i]` many times. No other
+  process writes that slot, so it needs **no lock**.
+- Every process also adds 1 to a **shared total** (`multiprocessing.Value`)
+  inside `with lock:`, because all processes use that one number.
+- After `join()`, `slots[:]` copies the array into a normal list, which is
+  printed as a table (Index | Process | Value) with the sum of the array, the
+  shared total and the expected result (`processes × increments`).
+
+| | `multiprocessing.Value` | `multiprocessing.Array` |
+|---|---|---|
+| Holds | one shared number | many shared numbers in one block of shared memory |
+| Access | `counter.value` | `slots[i]` (with an index) |
+| In this demo | all processes change the same number, so a Lock is needed | each process has its own slot, so the slots need no lock |
+
+### 11.3 Sample output
+
 ```text
 $ python3 algorithms/sync_counter.py 4 50000
-Process Synchronization - Shared Counter
+Process Synchronization - Shared Memory
 =======================================================
 Number of processes     : 4
 Increments per process  : 50000
 Expected final counter  : 4 x 50000 = 200000
 
+=======================================================
+PART A: Shared memory using Value
+        multiprocessing.Value = ONE shared number
+=======================================================
+
 Experiment 1: WITHOUT Lock
 -------------------------------------------------------
-Final counter value     : 91621
-Result                  : WRONG - 108379 updates were lost
+Final counter value     : 111070
+Result                  : WRONG - 88930 updates were lost
 
 Experiment 2: WITH Lock
 -------------------------------------------------------
 Final counter value     : 200000
 Result                  : Correct
+
+=======================================================
+PART B: Shared memory using Array
+        multiprocessing.Array = MANY shared numbers
+=======================================================
+
+Experiment 3: Array('i', 4) - one slot per process
+-------------------------------------------------------
+Index  | Process   | Value
+-------+-----------+------------
+0      | P1        | 50000
+1      | P2        | 50000
+2      | P3        | 50000
+3      | P4        | 50000
+-------+-----------+------------
+Sum of the array        : 200000
+Shared total (with Lock): 200000
+Expected result         : 4 x 50000 = 200000
+Result                  : Correct
 ```
 
+(The short explanation text printed after each part is left out here.)
+
 The value without the lock is different on every run. It can be correct by
-luck (for example with one process), but it is never guaranteed.
+luck (for example with one process), but it is never guaranteed. The Array
+part is always correct: every slot equals the increments per process, and
+sum of the array = shared total = expected result.
 
 ---
 
@@ -637,9 +697,9 @@ These windows show the lab manual Example Data.
 
 ![Compare All (memory)](screenshots/09-compare-memory.png)
 
-**Figure 17: Shared counter: race condition vs Lock**
+**Figure 17: Process Synchronization: shared memory using Array (Array Demo)**
 
-![Shared counter: race condition vs Lock](screenshots/10-sync-counter.png)
+![Process Synchronization: shared memory using Array (Array Demo)](screenshots/10-sync-counter.png)
 
 ---
 
@@ -665,12 +725,13 @@ These windows show the lab manual Example Data.
 | 16 | CPU Scheduling | Process count `0`, `11`, `abc` | "must be a whole number from 1 to 10" | Pass |
 | 17 | Memory Allocation | Lab example, all 3 methods | Results as in section 10 | Pass |
 | 18 | Memory Allocation | Process bigger than every block | "Not Allocated" | Pass |
-| 19 | Synchronization | 4 processes, 50000 increments | Without lock < 200000, with lock = 200000 | Pass |
+| 19 | Synchronization | Run Both, 4 processes, 50000 increments | Value: without lock < 200000, with lock = 200000; Array: every slot 50000, sum = 200000 | Pass |
 | 20 | System / Memory and Disk Info | Open both modules | Correct values, usage bars | Pass |
 | 21 | Command Execution | Run all 6 commands | Output shown with the command name | Pass |
 | 22 | All modules | Press Cancel in every dialog | Back to the previous menu, no crash | Pass |
 | 23 | Settings | `settings.conf` with an unknown key, a bad value and `$(rm -rf x)` | Ignored, defaults kept, nothing runs | Pass |
 | 24 | v2.0 GUI | Dashboard, process/file tables, Gantt chart, memory picture, Settings | As described in section 8 | Pass |
+| 25 | v2.1 Synchronization | Array Demo, 4 processes, 10000 increments; mode `xyz` | Table of 4 slots of 10000, sum 40000; `Error: mode must be value, array or both.` | Pass |
 
 ---
 

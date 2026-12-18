@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================================
-# os_simulator.sh - Entry point of the OS Simulator (v2.0 Premium).
+# os_simulator.sh - Entry point of the OS Simulator (v2.1 Premium).
 #
 # This file only starts the program. The modules live in lib/ and are
 # loaded here with "source" (it reads a file and runs it in THIS shell,
@@ -34,7 +34,7 @@
 cd "$(dirname "$0")" || exit 1
 
 # Project information (shown in "About").
-APP_VERSION="2.0"
+APP_VERSION="2.1"
 APP_EDITION="Premium Edition"
 STUDENT_NAME="Huzaifa Akhtar"
 STUDENT_ID="25SP-028-AI"
