@@ -43,6 +43,7 @@ pm_view_all() {
         # long names. Sorted by CPU (highest first). Command is last, so
         # "read" puts the whole rest (also spaces) into cmd.
         while read -r pid user cpu mem cmd; do
+            [ "$cmd" = "ps" ] && continue     # hide the ps that makes this list
             # ${x,,} = lower case. The filter is in quotes, so * or ?
             # inside it are normal characters, not patterns.
             if [ -z "$filter" ] || [[ "${cmd,,}" == *"${filter,,}"* ]] \
@@ -133,6 +134,19 @@ pm_top5() {
         | ui_text "$PM" "Top 5 CPU-hungry Processes"
 }
 
+# sim_pids
+# Prints the PIDs of the simulator ($$) and of all its parents, one per
+# line, up to PID 1 (e.g. bash -> terminal -> ... -> systemd).
+# Killing one of them would also close the simulator, so they are blocked.
+sim_pids() {
+    local pid=$$
+    while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+        echo "$pid"
+        pid=$(ps -o ppid= -p "$pid" | tr -d ' ')   # go one parent up
+    done
+    echo 1
+}
+
 # pm_check_pid PAGE PID
 # All safety checks before a process may be terminated. Shows an error
 # and returns 1 if the PID must NOT be killed, returns 0 if it is safe.
@@ -150,8 +164,9 @@ pm_check_pid() {
         ui_error "$PM" "$page" "PID 1 is the init process. It cannot be terminated."
         return 1
     fi
-    # Check 3: not this simulator ($$) and not its parent ($PPID, the terminal shell).
-    if [ "$pid" -eq $$ ] || [ "$pid" -eq "$PPID" ]; then
+    # Check 3: not this simulator ($$) and not one of its parents (sim_pids).
+    # grep -x = the whole line must match, -q = quiet (only the exit code).
+    if sim_pids | grep -qx "$pid"; then
         ui_error "$PM" "$page" "You cannot terminate the OS Simulator itself."
         return 1
     fi
@@ -185,20 +200,23 @@ pm_check_pid() {
 
 # ----- 6. Terminate Process (kill = SIGTERM) -----
 # The user SELECTS one of his/her own processes in a table (no typing
-# of PIDs). ps -u = only processes of this user. The simulator itself
-# and its parent shell are not even shown. The chosen PID still goes
+# of PIDs). ps -u = only processes of this user. The simulator, all its
+# parents (sim_pids), its helper processes and "ps" are not even shown. The chosen PID still goes
 # through all the checks in pm_check_pid, then a confirmation.
 pm_terminate() {
-    local page="Terminate Process" me pid cpu mem cmd pname
+    local page="Terminate Process" me pid ppid cpu mem cmd pname blocked
     local -a rows
     me=$(whoami)
+    blocked=$(sim_pids)                   # the simulator and all its parents
 
-    while read -r pid cpu mem cmd; do
-        if [ "$pid" -eq $$ ] || [ "$pid" -eq "$PPID" ]; then
-            continue                      # skip the simulator and its shell
+    while read -r pid ppid cpu mem cmd; do
+        # Skip the simulator and its parents, its own helper processes
+        # (parent = $$) and the "ps" command that makes this list.
+        if grep -qx "$pid" <<< "$blocked" || [ "$ppid" -eq $$ ] || [ "$cmd" = "ps" ]; then
+            continue
         fi
         rows+=("$pid" "$cpu" "$mem" "$cmd")
-    done < <(ps -u "$me" -o pid=,%cpu=,%mem=,comm= --sort=-%cpu)
+    done < <(ps -u "$me" -o pid=,ppid=,%cpu=,%mem=,comm= --sort=-%cpu)
 
     if [ ${#rows[@]} -eq 0 ]; then
         ui_info "$PM" "$page" "You have no processes that can be terminated."

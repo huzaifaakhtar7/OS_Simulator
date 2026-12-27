@@ -248,19 +248,21 @@ A summary line shows the total, running and sleeping processes (from
 `ps -eo stat=`). Options: **Process Table** — the top 50 processes sorted by
 CPU in a `zenity --list` table (PID, User, CPU%, MEM%, Command) with a
 **🔍 Filter** button that keeps only rows whose command or user contains the
-typed text, and a "📋 ps aux" button for the full list; Search Process
+typed text (the `ps` command that builds the list is hidden), and a "📋 ps aux" button for the full list; Search Process
 (`pgrep -a`), View Process ID (`pgrep`), CPU and Memory Usage (top 20 by
 CPU with `ps --sort=-%cpu`, or a `top -b -n 1` snapshot), Top 5 CPU-hungry
 processes, and Terminate Process.
 
 **Terminate Process** no longer asks the user to type a PID. It shows a
-table of the user's **own** processes only (`ps -u $(whoami)`, without the
-simulator and its shell), and the user selects one. Before `pm_terminate`
+table of the user's **own** processes only (`ps -u $(whoami)`), and the user
+selects one. Not shown are: the simulator and all its parents up to PID 1
+(`sim_pids` walks up with `ps -o ppid=`), the simulator's helper processes
+(parent PID = `$$`) and `ps` itself. Before `pm_terminate`
 runs `kill <pid>` (SIGTERM), `pm_check_pid` still checks that the PID:
 
 1. is a positive number;
 2. is not PID 1;
-3. is not the simulator itself (`$$`) or its parent shell (`$PPID`);
+3. is not the simulator itself (`$$`) or one of its parents (`sim_pids`);
 4. exists (`ps -p`);
 5. belongs to the current user (owner equals `whoami`);
 6. is not an essential process (`systemd*`, `gnome-shell`, `Xorg`, `Xwayland`, `dbus-daemon`, `pipewire*`, `sshd`, `login`, ...);
@@ -279,11 +281,13 @@ with Pango markup: Bash reads the text Gantt chart that Python printed
 every box as wide as its duration (at least 5 characters), shows IDLE in grey
 and writes the times below. The button "📋 View Full Table" opens the full
 text result with CT, TAT, WT and the averages; the text version is always
-saved in `output/`.
+saved in `output/`. With more than 60 segments the chart would not fit, so
+`cpu_gantt_markup` returns 1 and the text table opens instead.
 
 Two extra options: **Compare All** runs all four algorithms on the same data,
 and **Use Example Data** runs the lab manual example in one click. See
-section 9.
+section 9. (When SJF wins, the reason says that SJF is sure to give the
+minimum average WT only when all processes arrive at the same time.)
 
 ### 8.5 Memory Allocation (`memory_allocation`)
 The user chooses First Fit, Best Fit or Worst Fit and enters the block sizes
@@ -715,7 +719,7 @@ These windows show the lab manual Example Data.
 | 6 | File Management | Delete a non-empty directory | "Directory is not empty" error | Pass |
 | 7 | Process Management | Search `bash`, PID of `bash` | Matching processes / PIDs shown | Pass |
 | 8 | Process Management | Terminate own `sleep 500 &` | Confirmation, then process terminated | Pass |
-| 9 | Process Management | PID 1, root process, `abc`, `999999` | Error, nothing killed | Pass |
+| 9 | Process Management (`pm_check_pid` called directly; the GUI has no PID typing) | PID 1, root process, `abc`, `999999` | Error, nothing killed | Pass |
 | 10 | CPU Scheduling | FCFS lab example | Avg TAT 7.67, Avg WT 4.33 | Pass |
 | 11 | CPU Scheduling | SJF lab example | Avg TAT 5.67, Avg WT 2.33 | Pass |
 | 12 | CPU Scheduling | Priority (PR 2, 1, 3) | Avg TAT 7.00, Avg WT 3.67 | Pass |

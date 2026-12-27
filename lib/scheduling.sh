@@ -72,6 +72,8 @@ cpu_gantt_markup() {
     done < "$file"
 
     [ ${#seg_label[@]} -eq 0 ] && return 1
+    # More than 60 boxes do not fit in one window: show the text table.
+    [ ${#seg_label[@]} -gt 60 ] && return 1
     total=${seg_end[$(( ${#seg_end[@]} - 1 ))]}       # last end time
 
     # Step 2: draw. A box is (duration * GANTT_MAX / total) characters

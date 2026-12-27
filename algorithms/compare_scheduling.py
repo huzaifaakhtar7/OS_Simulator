@@ -30,7 +30,8 @@ REASONS = {
             "many short jobs).",
     "SJF": "It always runs the SHORTEST available job first, so short jobs "
            "finish early and fewer processes wait behind long ones. "
-           "Non-preemptive SJF gives the minimum average waiting time.",
+           "SJF is sure to give the minimum average waiting time only "
+           "when all processes arrive at the same time.",
     "Priority": "The priority order happened to put short jobs first, so "
                 "it behaved like SJF for this data.",
     "Round Robin": "The time quantum let short jobs finish after a few turns "

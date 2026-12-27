@@ -113,11 +113,11 @@ sub-menu: Run Both, Value Demo, Array Demo.
 
 ### 🧩 Process Management
 - Summary line on top: **total, running, sleeping** processes.
-- **Process Table:** top 50 processes sorted by CPU in a table (PID, User, CPU%, MEM%, Command), with a **🔍 Filter** button (command or user name) and a "📋 ps aux" button for the full list.
+- **Process Table:** top 50 processes sorted by CPU in a table (PID, User, CPU%, MEM%, Command; the `ps` command that builds the list is hidden), with a **🔍 Filter** button (command or user name) and a "📋 ps aux" button for the full list.
 - Search Process by name (`pgrep -a`) and View Process ID (`pgrep`).
 - CPU and Memory Usage: top 20 by CPU (`ps --sort=-%cpu`) or a `top -b -n 1` snapshot.
 - 🔥 Top 5 CPU-hungry processes.
-- **Terminate Process:** select one of **your own** processes in a table (no typing of PIDs), then the same safety checks and a confirmation before `kill` (normal SIGTERM).
+- **Terminate Process:** select one of **your own** processes in a table (no typing of PIDs). The simulator, all its parents up to PID 1 (`sim_pids`), its helper processes (parent = `$$`) and `ps` are not shown. Then the same safety checks and a confirmation before `kill` (normal SIGTERM).
 
 ### 🖥️ CPU Scheduling
 - **FCFS**, **SJF (non-preemptive)**, **Priority (non-preemptive)** and **Round Robin**.
@@ -125,6 +125,7 @@ sub-menu: Run Both, Value Demo, Array Demo.
 - Shows PID, AT, BT, (PR), CT, TAT, WT, **Average TAT** and **Average WT**.
 - **Colored Gantt chart** (Pango markup): every process has its own background color, box width = duration, **IDLE** in grey, times below. "📋 View Full Table" opens the full text result.
 - The text version (with a text Gantt chart) is always saved in `output/`.
+- With more than 60 Gantt segments (e.g. Round Robin with a small quantum) the colored chart would not fit, so the text table opens instead.
 - Round Robin's time quantum box is pre-filled with the default from ⚙️ Settings.
 - A pulsating "Running ..." window is shown while the Python program runs.
 
@@ -160,7 +161,7 @@ sub-menu: Run Both, Value Demo, Array Demo.
 - "📜 View Activity Log" in the main menu, with a **🗑️ Clear Log** button (asks for confirmation).
 
 ### 📊 Compare All
-- **CPU Scheduling:** runs FCFS, SJF, Priority and Round Robin on the same data, shows a table of Average TAT and Average WT, marks the **best algorithm (lowest average WT)** and explains why, then shows every Gantt chart.
+- **CPU Scheduling:** runs FCFS, SJF, Priority and Round Robin on the same data, shows a table of Average TAT and Average WT, marks the **best algorithm (lowest average WT)** and explains why, then shows every Gantt chart. The SJF reason says that SJF is *sure* to give the minimum average WT only when all processes arrive at the same time.
 - **Memory Allocation:** runs First, Best and Worst Fit on the same input and compares allocated processes, free memory and the largest free block, then names the best method.
 
 ### 📘 Example Data
@@ -583,7 +584,7 @@ Result                  : Correct
 | ✍️ **Name validation** | A name must not be empty, contain `/`, `..` or `\|`, or start with `-` (`validate_name`). |
 | ⚠️ **Confirmations** | "Are you sure?" before deleting a file or directory, terminating a process, clearing the log and exiting. |
 | 🧍 **Own processes only** | Terminate shows only your own processes (`ps -u $(whoami)`), and the owner is checked again (`ps -o user=` must equal `whoami`). |
-| 🛡️ **Protected processes** | Never PID 1, never the simulator itself or its parent shell, never essential processes: `systemd*`, `gnome-shell`, `gnome-session*`, `Xorg`, `Xwayland`, `dbus-daemon`, `dbus-broker*`, `pulseaudio`, `pipewire*`, `wireplumber`, `sshd`, `login`. |
+| 🛡️ **Protected processes** | Never PID 1, never the simulator itself or any of its parents up to PID 1 (`sim_pids`, checked in the list and in `pm_check_pid`), never essential processes: `systemd*`, `gnome-shell`, `gnome-session*`, `Xorg`, `Xwayland`, `dbus-daemon`, `dbus-broker*`, `pulseaudio`, `pipewire*`, `wireplumber`, `sshd`, `login`. |
 | 🕊️ **Gentle kill** | Only `kill <pid>` (SIGTERM). Never `kill -9`. |
 | 📋 **Fixed command list** | Command Execution maps each menu choice to one fixed command with a `case` statement. |
 | 🚫 **No dangerous shell** | No `eval`, no `bash -c`, no `sudo` anywhere. Python is run with an argument array. |
@@ -742,7 +743,7 @@ input, and the Bash menus were tested with every option and with Cancel.
 | Invalid process count | `0`, `11`, `abc` | ❌ "must be a whole number from 1 to 10" | ✅ |
 | Unallocatable memory | `first_fit.py 1 100 1 500` | P1 → Not Allocated | ✅ |
 | Invalid file name | `../x`, `a/b`, `-rf`, empty | ❌ name error | ✅ |
-| Invalid PID | `abc`, `0`, `999999` | ❌ PID error / "No process exists" | ✅ |
+| Invalid PID (direct call of `pm_check_pid`, the GUI has no PID typing) | `abc`, `0`, `999999` | ❌ PID error / "No process exists" | ✅ |
 | Protected process | PID `1`, root process, `gnome-shell` | ❌ cannot be terminated | ✅ |
 | Cancel | Cancel in any dialog | Back to the previous menu, no crash | ✅ |
 
@@ -758,7 +759,7 @@ one is implemented.
 |---|---|:---:|---|
 | 1 | GUI Design and Navigation using Zenity | 10 | `os_simulator.sh`: main `while true` menu loop, `show_splash`, `show_welcome`, `show_help`, `show_about`, `confirm_exit`, `show_shutdown`; `lib/ui.sh`: `ui_menu`, `ui_table`, `ui_success` / `ui_error` / `ui_info` / `ui_confirm`, `ui_bar`, `ui_visual`; `lib/sysinfo.sh`: `dashboard`; `lib/settings.sh`: `settings_menu`; `lib/log.sh`: `view_activity_log` |
 | 2 | File Management | 10 | `lib/files.sh`: `file_management`, `fm_create_file`, `fm_display_files`, `fm_read_file`, `fm_rename_file`, `fm_copy_file`, `fm_delete_file`, `fm_create_dir`, `fm_delete_dir`, `fm_write_file`, `fm_file_info`, `fm_rows`, `pick_item`, `validate_name` |
-| 3 | Process Management | 10 | `lib/process.sh`: `process_management`, `process_summary`, `pm_view_all` (table + filter), `pm_search`, `pm_view_pid`, `pm_usage`, `pm_top5`, `pm_terminate`, `pm_check_pid` |
+| 3 | Process Management | 10 | `lib/process.sh`: `process_management`, `process_summary`, `pm_view_all` (table + filter), `pm_search`, `pm_view_pid`, `pm_usage`, `pm_top5`, `pm_terminate`, `pm_check_pid`, `sim_pids` |
 | 4 | CPU Scheduling | 20 | `algorithms/fcfs.py`, `sjf.py`, `priority.py`, `round_robin.py`, `compare_scheduling.py`; `lib/scheduling.sh`: `cpu_scheduling`, `cpu_run`, `cpu_ask_input`, `cpu_example_menu`, `cpu_gantt_markup`, `cpu_gantt_view` |
 | 5 | Memory Allocation | 15 | `algorithms/first_fit.py`, `best_fit.py`, `worst_fit.py`, `compare_memory.py`; `lib/memory.sh`: `memory_allocation`, `mem_run`, `ask_sizes`, `mem_example_menu`, `mem_block_markup`, `mem_block_view`; `ask_count` in `lib/ui.sh` |
 | 6 | Process Synchronization | 15 | `algorithms/sync_counter.py` (`multiprocessing.Value`, `Array`, `Process`, `Lock`); `lib/sync.sh`: `process_sync` (sub-menu), `sync_run` |
