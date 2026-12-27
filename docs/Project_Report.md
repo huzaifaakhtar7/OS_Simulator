@@ -629,7 +629,8 @@ sum of the array = shared total = expected result.
 
 ## 12. Screenshots of the GUI
 
-Real screenshots of version 2.0 running on Ubuntu (GNOME, dark theme).
+Real screenshots running on Ubuntu (dark theme). The main menu screenshot
+(Figure 2) is from version 2.1; all other screenshots are from version 2.0.
 
 **Figure 1: Boot splash screen**
 

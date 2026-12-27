@@ -660,8 +660,9 @@ python3 algorithms/sync_counter.py 4 50000
 <a id="screenshots"></a>
 ## 📸 Screenshots
 
-Real screenshots of **v2.0** running on Ubuntu (GNOME, dark theme). The
-algorithm windows show the lab manual **Example Data**.
+Real screenshots running on Ubuntu (dark theme). The **main menu** screenshot
+is from **v2.1**; all other screenshots are from **v2.0**. The algorithm
+windows show the lab manual **Example Data**.
 
 > To update a screenshot, save the new image in `docs/screenshots/` with the
 > same file name. To take one in Ubuntu, press the **Print Screen** key, or
